@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>[hidden] { display: none !important; }</style>
-<title>CDI node-pull import</title>
-<meta name="claude:search" content="An interactive step-by-step diagram of how CDI imports a disk image from a container registry into a PVC with the node pull method, comparing the server-sidecar path on main with the image-volume path on a development branch. Viewers step through each flow on a schematic of the control plane, the node, the importer pod, the node's image store, the registry and the PVC, with a side-by-side timeline, an API surface tab and a YAML drawer. A technical explainer, walkthrough or sequence diagram for KubeVirt CDI.">
+<title>CDI registry import</title>
+<meta name="claude:search" content="An interactive step-by-step diagram of how CDI imports a disk image from a container registry into a PVC, comparing pod pull, node pull with a server sidecar on main, and node pull with an image volume on a development branch. Viewers step through each flow on a schematic of the control plane, the node, the importer pod, the scratch PVC, the node's image store, the registry and the PVC, with a side-by-side timeline, an API surface tab and a YAML drawer. A technical explainer or sequence diagram for KubeVirt CDI.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: a schematic sheet (the stage) beside a narration column, with the step rail and timeline lanes under it; a side-by-side view carries the comparison.
@@ -499,6 +499,8 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
 .scene .io-label.on-sheet { stroke: var(--sheet); }
 .scene .io-label.file { fill: var(--ink-2); }
 .scene .ctrl-label.halo { paint-order: stroke; stroke: var(--band); stroke-width: 4px; stroke-linejoin: round; }
+.scene .ctrl-label.halo2 { paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; stroke-linejoin: round; }
+.scene .scr-empty { fill: none; stroke: var(--line-2); stroke-width: 1.2; stroke-dasharray: 4 4; }
 .tl-seg.outline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tc); }
 </style>
 </head>
@@ -521,9 +523,9 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
   <header class="top">
     <button class="dark-switch" id="dark-btn" type="button" role="switch" aria-checked="false" title="Dark mode (D)">Dark<span class="track"></span></button>
     <div class="title-block">
-      <p class="eyebrow">CDI · registry import · DataVolume spec.source.registry.pullMethod: node</p>
-      <h1>Node pull: a server sidecar on main, an image volume on this branch</h1>
-      <p class="lede"><code>registry-image-datavolume</code> imports <code>registry:5000/label-demo</code>, the fedora demo disk plus two <code>*_KUBEVIRT_IO_*</code> ENV lines, with <code>pullMethod: node</code>. Watch how the disk bytes reach the PVC, and which containers run the user's image.</p>
+      <p class="eyebrow">CDI · registry import · DataVolume spec.source.registry.pullMethod</p>
+      <h1>Registry import three ways: pod pull, and node pull before and after this branch</h1>
+      <p class="lede"><code>registry-image-datavolume</code> imports <code>registry:5000/label-demo</code>, the fedora demo disk plus two <code>*_KUBEVIRT_IO_*</code> ENV lines. Pod pull, the default, downloads the image in the importer; node pull leaves that to the node's CRI-O. Watch how the disk bytes reach the PVC, and which containers run the user's image.</p>
     </div>
     <div class="controls">
       <div class="tabs" id="tabs" role="tablist" aria-label="Flow"></div>
@@ -558,12 +560,12 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
           <text class="v sm" id="t-dv" x="234" y="260" text-anchor="end"></text>
           <text class="k" x="40" y="286">PVC LABELS</text>
           <text class="v sm" id="t-lbl" x="234" y="286" text-anchor="end"></text>
-          <g class="ctrl-path" data-active="ctrl=pod|read"><path d="M252 172H302"/></g>
-          <text class="ctrl-label" id="t-cpod" data-on="ctrl=pod|read" x="276" y="162" text-anchor="middle"></text>
+          <g class="ctrl-path" data-active="ctrl=pod|read|podscratch"><path d="M252 172H302"/></g>
 
           <!-- the node -->
           <rect class="pod" x="290" y="20" width="646" height="320" rx="0"/>
           <text class="pod-label" x="306" y="42">node · kubelet and CRI-O</text>
+          <text class="ctrl-label halo2" id="t-cpod" data-on="ctrl=pod|read|podscratch" x="276" y="162" text-anchor="middle"></text>
 
           <!-- the importer pod -->
           <g data-ghost="pod=none|deleted">
@@ -579,9 +581,11 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
               <text class="vm-sub" x="366" y="113">cdi-importer</text>
             </g>
 
-            <rect class="chip" x="500" y="92" width="238" height="34" rx="6"/>
-            <text class="chip-text sm" x="512" y="114">/shared</text>
-            <text class="mono-line sm" id="t-shared" x="572" y="114"></text>
+            <g data-ghost="ucx=pod">
+              <rect class="card chip" x="500" y="92" width="238" height="34" rx="6"/>
+              <text class="chip-text sm" x="512" y="114">/shared</text>
+              <text class="mono-line sm" id="t-shared" x="572" y="114"></text>
+            </g>
 
             <g class="ctr-g ctr-imp" data-active="imp=run" data-dim="imp=done" data-ghost="imp=none">
               <rect class="card ctr" x="322" y="146" width="182" height="116" rx="6"/>
@@ -598,7 +602,7 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
               <rect class="card ctr" x="580" y="146" width="158" height="116" rx="6"/>
               <text class="kicker" id="t-uc-k" x="592" y="164"></text>
               <text class="title-sm" id="t-uc-t" x="592" y="182"></text>
-              <text class="vm-sub" x="592" y="198">label-demo image</text>
+              <text class="vm-sub" id="t-uc-s" x="592" y="198"></text>
               <text class="mono-line sm" data-line="uc" data-cw="6.6" x="592" y="218"></text>
               <text class="mono-line sm" data-line="uc" data-cw="6.6" x="592" y="234"></text>
               <text class="mono-line sm" data-line="uc" data-cw="6.6" x="592" y="250"></text>
@@ -634,22 +638,31 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
           <rect class="card" x="40" y="380" width="250" height="142" rx="6"/>
           <text class="kicker" x="56" y="402">PVC PRIME · CSI</text>
           <text class="title" x="56" y="426">prime-&lt;uid&gt;</text>
-          <rect class="chip pvc-chip" data-active="io=http|read" x="56" y="440" width="218" height="40" rx="6"/>
+          <rect class="chip pvc-chip" data-active="io=http|read|scratch" x="56" y="440" width="218" height="40" rx="6"/>
           <text class="chip-text" x="70" y="465">disk.img</text>
           <text class="chip-tag" id="t-fmt" x="262" y="464" text-anchor="end"></text>
           <text class="tag" id="t-pvc" x="56" y="510"></text>
 
-          <g class="stg" data-active="pull=busy">
-            <rect class="card" x="330" y="380" width="300" height="142" rx="6"/>
-            <text class="kicker" x="346" y="402">NODE DISK · CRI-O</text>
-            <text class="title" x="346" y="426">container image store</text>
-            <g class="check" data-on="pull=done"><circle cx="608" cy="420" r="9"/><path d="M603.5 420l3 3 5.5-6"/></g>
+          <g data-ghost="scr=off|ghost|gone">
+            <rect class="card" x="300" y="380" width="170" height="142" rx="6"/>
+            <text class="kicker" x="314" y="402">SCRATCH PVC · CSI</text>
+            <text class="title-sm" x="314" y="424">prime-&lt;uid&gt;-scratch</text>
+            <g data-on="scr=empty"><rect class="scr-empty" x="314" y="440" width="142" height="40" rx="6"/><text class="empty-text" x="385" y="464.5" text-anchor="middle">empty</text></g>
+            <g data-on="scr=busy|full"><rect class="chip pvc-chip" data-active="scr=busy" x="314" y="440" width="142" height="40" rx="6"/><text class="chip-text sm" x="326" y="465">disk/&lt;file&gt;</text></g>
+            <text class="tag" id="t-scr" x="314" y="510"></text>
+          </g>
+
+          <g class="stg" data-active="pull=busy" data-ghost="pull=never">
+            <rect class="card" x="482" y="380" width="158" height="142" rx="6"/>
+            <text class="kicker" x="494" y="402">NODE DISK · CRI-O</text>
+            <text class="title" x="494" y="426">image store</text>
+            <g class="check" data-on="pull=done"><circle cx="622" cy="420" r="9"/><path d="M617.5 420l3 3 5.5-6"/></g>
             <g class="pulse" data-on="pull=busy|done">
-              <rect class="obj-chip" x="346" y="440" width="268" height="40" rx="6"/>
-              <text class="obj-chip-text" x="480" y="457" text-anchor="middle">registry:5000/label-demo</text>
-              <text class="obj-chip-sub" id="t-layers" x="480" y="472" text-anchor="middle"></text>
+              <rect class="obj-chip" x="494" y="440" width="134" height="40" rx="6"/>
+              <text class="obj-chip-text" x="561" y="457" text-anchor="middle">label-demo</text>
+              <text class="obj-chip-sub" id="t-layers" x="561" y="472" text-anchor="middle"></text>
             </g>
-            <text class="tag" id="t-store" x="346" y="510"></text>
+            <text class="tag" id="t-store" x="494" y="510"></text>
           </g>
 
           <rect class="card obj-card" x="668" y="380" width="252" height="142" rx="6"/>
@@ -663,12 +676,14 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
           <!-- control arrows that end in the band come after it -->
           <g class="ctrl-path" data-active="ctrl=pvc"><path d="M137 306V374"/></g>
           <text class="ctrl-label" data-on="ctrl=pvc" x="147" y="344">creates PVC prime</text>
-          <g class="ctrl-path" data-active="kl=pull"><path d="M828 326V364H500V376"/></g>
+          <g class="ctrl-path" data-on="scr!=off" data-active="ctrl=podscratch"><path d="M220 306V354H380V376"/></g>
+          <text class="ctrl-label halo" data-on="ctrl=podscratch" x="160" y="371">creates scratch PVC</text>
+          <g class="ctrl-path" data-on="pull!=never" data-active="kl=pull"><path d="M828 326V364H500V376"/></g>
           <text class="ctrl-label halo" data-on="kl=pull" x="690" y="359" text-anchor="middle">CRI PullImage</text>
 
           <!-- data: the pull, from the registry into the node's image store -->
-          <g class="io-g ext" data-on="pull=busy"><path class="io-track" d="M666 460H634"/><path class="io-dots" d="M666 460H634"/></g>
-          <text class="io-label ext" data-on="pull=busy" x="650" y="448" text-anchor="middle">pull</text>
+          <g class="io-g ext" data-on="pull=busy"><path class="io-track" d="M666 460H644"/><path class="io-dots" d="M666 460H644"/></g>
+          <text class="io-label ext" data-on="pull=busy" x="655" y="448" text-anchor="middle">pull</text>
 
           <!-- data on main: image store → server's rootfs → HTTP → importer -->
           <g class="io-g data" data-on="io=http"><path class="io-track" d="M590 378V266"/><path class="io-dots" d="M590 378V266"/></g>
@@ -685,8 +700,16 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
           <text class="io-label data on-card" data-on="io=read" x="510" y="288" text-anchor="middle">reads /image/disk</text>
 
           <!-- data in both: importer → PVC prime -->
-          <g class="io-g data" data-on="io=http|read"><path class="io-track" d="M320 240H270V376"/><path class="io-dots" d="M320 240H270V376"/></g>
-          <text class="io-label data on-sheet" data-on="io=http|read" x="262" y="344" text-anchor="end">writes raw</text>
+          <g class="io-g data" data-on="io=http|read|scratch"><path class="io-track" d="M320 240H270V376"/><path class="io-dots" d="M320 240H270V376"/></g>
+          <text class="io-label data on-sheet" data-on="io=http|read|scratch" x="262" y="344" text-anchor="end">writes raw</text>
+
+          <!-- data on pod pull: registry → importer → scratch PVC, then scratch PVC → importer → PVC prime -->
+          <g class="io-g ext" data-on="io=fetch"><path class="io-track" d="M700 378V332H440V266"/><path class="io-dots" d="M700 378V332H440V266"/></g>
+          <text class="io-label ext" data-on="io=fetch" x="708" y="366">manifest, config, layers</text>
+          <g class="io-g data" data-on="io=fetch"><path class="io-track" d="M360 264V376"/><path class="io-dots" d="M360 264V376"/></g>
+          <text class="io-label data on-sheet" data-on="io=fetch" x="352" y="370" text-anchor="end">→ /scratch/disk</text>
+          <g class="io-g data" data-on="io=scratch"><path class="io-track" d="M440 378V266"/><path class="io-dots" d="M440 378V266"/></g>
+          <text class="io-label data" data-on="io=scratch" x="448" y="366">reads /scratch/disk</text>
 
           <!-- files in /shared -->
           <g class="io-g file" data-on="sh=cp"><path class="io-track" d="M474 109H496"/><path class="io-dots" d="M474 109H496"/></g>
@@ -734,20 +757,36 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
 
     <section id="view-compare" class="compare" aria-label="Side by side" hidden>
       <div class="cmp-head">
-        <h2>Same image, same node pull, two ways to read the disk</h2>
-        <p>In both rows the node's CRI-O pulls <code>label-demo</code>, and the importer writes raw <code>disk.img</code> to the PVC prime. What differs is how the importer reaches the disk file inside the image, and how long the user's image keeps a container running.</p>
+        <h2>Same image, three ways to reach the disk</h2>
+        <p>In every row the importer ends by writing raw <code>disk.img</code> to the PVC prime. What differs is who downloads <code>label-demo</code>, where the disk file sits while it is converted, and which containers run the user's image.</p>
       </div>
 
       <div class="panel cmp-chart-wrap">
-        <div class="cmp-chart" role="img" aria-label="Schematic timeline. On main the importer starts and waits while the image is pulled, then a server container from the image serves the disk over HTTP and runs until the end. On the branch the image is pulled before anything starts, two short init containers run, and the importer converts straight from the image mounted at /image.">
+        <div class="cmp-chart" role="img" aria-label="Schematic timeline. In pod pull the pod waits for its scratch PVC, then the importer downloads the image into it and converts from there. In node pull on main the importer starts and waits while the node pulls the image, then a server container from the image serves the disk over HTTP. In node pull on the branch the node pulls the image before anything starts, two short init containers run, and the importer converts straight from the image mounted at /image.">
           <div class="cmp-row">
-            <div class="cmp-name">main</div>
+            <div class="cmp-name">pod pull</div>
+            <div class="cmp-lanes">
+              <div class="cmp-callouts"><span class="callout held" style="left:13%">start</span><span class="callout held" style="left:87.5%">labels</span></div>
+              <div class="cmp-track">
+                <div class="cs held" style="left:0;width:7%">Pod</div>
+                <div class="cs held hatch" style="left:7%;width:5%"></div>
+                <div class="cs held" style="left:12%;width:2%"></div>
+                <div class="cs ext hatch" style="left:14%;width:26%">Importer downloads into scratch</div>
+                <div class="cs data" style="left:40%;width:45%">qemu-img reads /scratch/disk</div>
+                <div class="cs held" style="left:85%;width:5%"></div>
+                <div class="cs ok" style="left:90%;width:10%">Succeeded</div>
+              </div>
+              <div class="cmp-track thin"><div class="cs ext outline" style="left:7%;width:88%">scratch PVC prime-&lt;uid&gt;-scratch, deleted with the pod</div></div>
+            </div>
+          </div>
+          <div class="cmp-row">
+            <div class="cmp-name">node, main</div>
             <div class="cmp-lanes">
               <div class="cmp-callouts"><span class="callout held" style="left:9%">init</span><span class="callout held" style="left:87.5%">/info</span></div>
               <div class="cmp-track">
                 <div class="cs held" style="left:0;width:7%">Pod</div>
                 <div class="cs held hatch" style="left:7%;width:4%"></div>
-                <div class="cs ext hatch" style="left:11%;width:24%">Pull, importer waiting</div>
+                <div class="cs ext hatch" style="left:11%;width:24%">Node pulls, importer waiting</div>
                 <div class="cs held" style="left:35%;width:5%">server</div>
                 <div class="cs data" style="left:40%;width:45%">HTTP → nbdkit → qemu-img</div>
                 <div class="cs held" style="left:85%;width:5%"></div>
@@ -758,12 +797,12 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
             </div>
           </div>
           <div class="cmp-row">
-            <div class="cmp-name">branch</div>
+            <div class="cmp-name">node, branch</div>
             <div class="cmp-lanes">
               <div class="cmp-callouts"><span class="callout held" style="left:35%">init, env, mount</span><span class="callout held" style="left:88.5%">labels</span></div>
               <div class="cmp-track">
                 <div class="cs held" style="left:0;width:7%">Pod</div>
-                <div class="cs ext hatch" style="left:7%;width:24%">Pull, nothing running yet</div>
+                <div class="cs ext hatch" style="left:7%;width:24%">Node pulls, nothing running yet</div>
                 <div class="cs held hatch" style="left:31%;width:4%"></div>
                 <div class="cs held hatch" style="left:35%;width:4%"></div>
                 <div class="cs accent" style="left:39%;width:3%"></div>
@@ -784,30 +823,34 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
         </div>
         <ul class="legend">
           <li><span class="sw held"></span>Pod set-up and short steps</li>
-          <li><span class="sw held hatch"></span>Init container</li>
-          <li><span class="sw ext hatch"></span>Image pull</li>
+          <li><span class="sw held hatch"></span>Init container, or waiting for scratch</li>
+          <li><span class="sw ext hatch"></span>Image download</li>
           <li><span class="sw data"></span>Disk copy to the PVC</li>
           <li><span class="sw accent"></span>Image volume mounted</li>
+          <li><span class="sw ext outline"></span>Storage held for the import</li>
           <li><span class="sw ok"></span>Succeeded</li>
         </ul>
       </div>
 
-      <p class="takeaway">On main the importer reads the disk over HTTP, from a server CDI injects into the user's image. On this branch kubelet mounts the image at /image and qemu-img reads the file directly. A binary still runs inside the image, but only for a moment, to record its ENV.</p>
+      <p class="takeaway">Pod pull downloads the image in the importer, into a scratch PVC, and converts from there. Node pull hands the download to the node's CRI-O and needs no scratch. On main the importer then reads the disk over HTTP from a server injected into the image; on this branch it reads it from the image mounted at /image.</p>
 
       <div class="panel table-wrap">
         <table class="cmp-table">
-          <thead><tr><th scope="col"></th><th scope="col">main · server sidecar</th><th scope="col" class="hl">this branch · image volume</th></tr></thead>
+          <thead><tr><th scope="col"></th><th scope="col">pod pull · the default</th><th scope="col">node pull · main</th><th scope="col" class="hl">node pull · this branch</th></tr></thead>
           <tbody>
-            <tr><th scope="row">What the importer is told</th><td><code>IMPORTER_SOURCE=http</code>, <code>http://localhost:8100/disk.img</code>: the registry URL is gone</td><td><code>IMPORTER_SOURCE=registry</code>, the <code>docker://</code> URL, <code>IMPORTER_PULL_METHOD=node</code></td></tr>
-            <tr><th scope="row">How the disk is read</th><td><code>server</code> serves <code>/disk</code> over HTTP; nbdkit's curl plugin feeds <code>qemu-img</code> over NBD</td><td><code>qemu-img convert</code> opens <code>/image/disk/&lt;file&gt;</code> on the read-only mount</td></tr>
-            <tr><th scope="row">Code running inside the user's image</th><td><code>server</code> (<code>cdi-containerimage-server</code>), for the whole import</td><td><code>env-extractor</code>, an init container that exits once <code>/shared/env</code> is written</td></tr>
-            <tr><th scope="row">Containers</th><td><code>init</code>, <code>importer</code>, <code>server</code></td><td><code>init</code>, <code>env-extractor</code> (both init), <code>importer</code></td></tr>
-            <tr><th scope="row">Waits</th><td>The importer polls <code>/shared/ready</code> for up to 60 s, and the pull of the server's image counts against it. The server polls <code>/shared/done</code></td><td>None: kubelet starts the importer once the init containers are done and the image is mounted</td></tr>
-            <tr><th scope="row">Image ENV to PVC labels</th><td><code>GET /info</code> on the server</td><td><code>/shared/env</code>, read by the importer</td></tr>
-            <tr><th scope="row">bootc image, or not one file in /disk</th><td>The server exits before <code>/shared/ready</code>; the user sees <code>Timeout waiting for file /shared/ready</code></td><td>The importer fails with the real error, for example <code>bootc image detected: …</code></td></tr>
-            <tr><th scope="row">Image pull failure</th><td><code>ImagePullFailed</code>, from the <code>server</code> container's status</td><td><code>ImagePullFailed</code>, from container and init container statuses</td></tr>
-            <tr><th scope="row">What the cluster needs</th><td>Ordinary pods</td><td>Kubernetes image volumes on the API server, kubelet and runtime; on OpenShift, CDI's SCC now allows <code>image</code> volumes. CDI doesn't check either</td></tr>
-            <tr><th scope="row">Scratch space</th><td>None</td><td>None</td></tr>
+            <tr><th scope="row">Who downloads the image</th><td>The importer, with containers/image, using the DataVolume's <code>secretRef</code> and <code>certConfigMap</code></td><td colspan="2">The node's CRI-O, as the node: its own credentials and CDI's image pull secrets</td></tr>
+            <tr><th scope="row">What the importer is told</th><td><code>IMPORTER_SOURCE=registry</code>, the <code>docker://</code> URL</td><td><code>IMPORTER_SOURCE=http</code>, <code>http://localhost:8100/disk.img</code></td><td><code>IMPORTER_SOURCE=registry</code>, the <code>docker://</code> URL, <code>IMPORTER_PULL_METHOD=node</code></td></tr>
+            <tr><th scope="row">Where the disk file sits while it is converted</th><td>On the scratch PVC, <code>/scratch/disk/&lt;file&gt;</code>, extracted from the first layer that has it</td><td>In the node's image store, served over HTTP by <code>server</code> and read through nbdkit</td><td>In the node's image store, read by <code>qemu-img</code> through the read-only <code>/image</code> mount</td></tr>
+            <tr><th scope="row">Code running inside the user's image</th><td>None: the image never runs</td><td><code>server</code>, for the whole import</td><td><code>env-extractor</code>, an init container that exits once <code>/shared/env</code> is written</td></tr>
+            <tr><th scope="row">Containers</th><td><code>importer</code></td><td><code>init</code>, <code>importer</code>, <code>server</code></td><td><code>init</code>, <code>env-extractor</code> (both init), <code>importer</code></td></tr>
+            <tr><th scope="row">Extra storage</th><td>A scratch PVC about the target's size, from CDIConfig's scratch storage class; deleted with the pod</td><td>None</td><td>None</td></tr>
+            <tr><th scope="row">Waits</th><td>The pod waits for the scratch PVC to bind</td><td>The importer polls <code>/shared/ready</code> for up to 60 s, and the pull counts against it</td><td>None beyond the pull and the init containers</td></tr>
+            <tr><th scope="row">Image ENV to PVC labels</th><td>The image config's <code>Env</code>, read from the registry</td><td><code>GET /info</code> on the server</td><td><code>/shared/env</code>, read by the importer</td></tr>
+            <tr><th scope="row">bootc image</th><td>Caught from the image's labels; the importer fails with <code>bootc image detected: …</code></td><td>The server exits before <code>/shared/ready</code>; the user sees <code>Timeout waiting for file /shared/ready</code></td><td>Caught from <code>/image/sysroot</code> or <code>/image/ostree</code>; the importer fails with <code>bootc image detected: …</code></td></tr>
+            <tr><th scope="row">Image pull failure</th><td><code>ImagePullFailed</code>, from the importer's own error</td><td><code>ImagePullFailed</code>, from the <code>server</code> container's status</td><td><code>ImagePullFailed</code>, from container and init container statuses</td></tr>
+            <tr><th scope="row">Left on the node afterwards</th><td>Nothing: the next import downloads again</td><td colspan="2">The image, in the node's image store, until kubelet's image garbage collection removes it</td></tr>
+            <tr><th scope="row">Only with this method</th><td><code>layer</code>, to import one layer of an OCI artifact</td><td colspan="2"><code>imageStream</code>, an OpenShift ImageStream as the source</td></tr>
+            <tr><th scope="row">What the cluster needs</th><td>Room for the scratch PVC</td><td>Ordinary pods</td><td>Kubernetes image volumes on the API server, kubelet and runtime; on OpenShift, CDI's SCC now allows <code>image</code> volumes. CDI doesn't check either</td></tr>
           </tbody>
         </table>
       </div>
@@ -815,8 +858,8 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
       <div class="howto">
         <div class="howto-text">
           <h3>How to ask for it</h3>
-          <p>Set <code>pullMethod: node</code> under <code>spec.source.registry</code> of the DataVolume. Without it, CDI uses <code>pod</code>: the importer pulls the image itself, into scratch space.</p>
-          <p>The branch changes no API field. Node pull keeps its name and its manifest; it now needs image volumes on the cluster.</p>
+          <p>Leave <code>pullMethod</code> out of <code>spec.source.registry</code>, or set it to <code>pod</code>, for pod pull. Set it to <code>node</code> for node pull.</p>
+          <p>The branch changes no API field. Pod pull is the same on main and on the branch; node pull keeps its name and its manifest, and now needs image volumes on the cluster.</p>
         </div>
         <div class="panel code-card">
           <div class="code-head"><span>registry-image-datavolume.yaml</span><button class="copy-btn" data-copy="yaml" type="button">Copy</button></div>
@@ -828,7 +871,7 @@ spec:
   source:
     registry:
       url: "docker://registry:5000/label-demo"
-<mark>      pullMethod: node</mark>
+<mark>      pullMethod: node    # or pod, the default</mark>
   storage:
     volumeMode: Filesystem
     resources:
@@ -840,6 +883,7 @@ spec:
       <div class="back-row">
         <button class="nav-btn" data-go="image/last" type="button">← Image volume flow</button>
         <button class="nav-btn" data-go="main" type="button">Server sidecar flow</button>
+        <button class="nav-btn" data-go="pod" type="button">Pod pull flow</button>
       </div>
     </section>
 
@@ -855,7 +899,7 @@ spec:
   </main>
 
   <footer class="foot">
-    <p>Follows kubevirt/containerized-data-importer at two refs. The server-sidecar flow follows main at <code>c1ec771</code> (2026-11-26); that path has shipped since v1.40.0. The image-volume flow follows the branch <code>refactor-dv-imagepull3</code> at <code>f3d1caf</code> (2026-12-01, nav1s/containerized-data-importer), which is not released yet. Main files: <code>pkg/controller/import-controller.go</code> (the importer pod), <code>pkg/importer/registry-datasource.go</code> (node pull in the importer), <code>tools/cdi-env-extractor/main.go</code>, and on main <code>tools/cdi-containerimage-server/main.go</code> and <code>pkg/importer/http-datasource.go</code>. The ENV-to-label rule is in <code>doc/image-from-registry.md</code>. The kubelet and CRI-O steps follow their documented behavior; their source was not read.</p>
+    <p>Follows kubevirt/containerized-data-importer at two refs. Pod pull is the same on both, and the page follows the branch for it. The server-sidecar flow follows main at <code>c1ec771</code> (2026-11-26); that path has shipped since v1.40.0. The image-volume flow follows the branch <code>refactor-dv-imagepull3</code> at <code>f3d1caf</code> (2026-12-01, nav1s/containerized-data-importer), which is not released yet. Main files: <code>pkg/controller/import-controller.go</code> (the importer pod, the scratch PVC), <code>pkg/importer/registry-datasource.go</code>, <code>registry-container.go</code> and <code>registry-extract.go</code> (the importer's registry source), <code>tools/cdi-env-extractor/main.go</code>, and on main <code>tools/cdi-containerimage-server/main.go</code> and <code>pkg/importer/http-datasource.go</code>. The ENV-to-label rule is in <code>doc/image-from-registry.md</code>. The kubelet and CRI-O steps follow their documented behavior; their source was not read.</p>
   </footer>
 </div>
 
@@ -881,31 +925,36 @@ spec:
   const MAIN = "https://github.com/kubevirt/containerized-data-importer/blob/c1ec7717d6fbf88c8760289fb007ae555bd738d8/";
 
   // cu: you → cdi-deployment · ctrl: which control arrow of cdi-deployment is lit · pod: the importer pod's phase
-  // kl: kubelet (0 idle, 1 acting, pull asking CRI-O) · init / imp / uc: the containers (none, spec, wait, run, done) · ucx: what the user-image container is
-  // iv: the image volume (off on main, ghost, mounted, reading, gone) · pull: the image on the node · io: where the disk bytes go · sh: file arrows in /shared
-  const BASE = { cu: "0", ctrl: "none", pod: "none", kl: "0", init: "none", imp: "none", uc: "none", ucx: "server", iv: "off", pull: "none", io: "none", sh: "none", wait: "0", sw: "none" };
+  // kl: kubelet (0 idle, 1 acting, pull asking CRI-O) · init / imp / uc: the containers (none, spec, wait, run, done) · ucx: what the user-image container is (server, envx, or pod for none)
+  // iv: the image volume (off on main, podpull, ghost, mounted, reading, gone) · pull: the image on the node (none, busy, done, never) · scr: the scratch PVC (off, ghost, empty, busy, full, gone)
+  // io: where the disk bytes go · sh: file arrows in /shared · wait: the importer polls /shared/ready · sw: the named transition
+  const BASE = { cu: "0", ctrl: "none", pod: "none", kl: "0", init: "none", imp: "none", uc: "none", ucx: "server", iv: "off", pull: "none", scr: "off", io: "none", sh: "none", wait: "0", sw: "none" };
   const PODBADGE = { none: "NOT CREATED", pending: "PENDING", init: "INIT", running: "RUNNING", done: "SUCCEEDED", deleted: "DELETED" };
-  const IV = { off: "not used on main", ghost: "not mounted yet", mounted: "image-volume, ro", reading: "image-volume, ro", gone: "gone with the pod" };
+  const IV = { off: "not used on main", podpull: "not in pod pull", ghost: "not mounted yet", mounted: "image-volume, ro", reading: "image-volume, ro", gone: "gone with the pod" };
+  const UCX = { server: ["CONTAINER", "server", "label-demo image"], envx: ["INIT CONTAINER", "env-extractor", "label-demo image"], pod: ["NOT IN POD PULL", "not used", "the image never runs"] };
+  const SCR = { off: "node pull needs none", ghost: "created with the pod", empty: "empty, at /scratch", busy: "layers extracting", full: "holds the disk file", gone: "deleted with the pod" };
   const TEXT = {
     "t-dv": "ImportScheduled", "t-lbl": "none", "t-cpod": "creates",
     "t-pod": (st) => PODBADGE[st.pod],
-    "t-shared": "empty",
-    "t-uc-k": (st) => st.ucx === "server" ? "CONTAINER" : "INIT CONTAINER",
-    "t-uc-t": (st) => st.ucx === "server" ? "server" : "env-extractor",
+    "t-shared": (st) => st.ucx === "pod" ? "not in pod pull" : "empty",
+    "t-uc-k": (st) => UCX[st.ucx][0], "t-uc-t": (st) => UCX[st.ucx][1], "t-uc-s": (st) => UCX[st.ucx][2],
     "t-iv": (st) => IV[st.iv],
-    "t-img": (st) => ({ none: "not pulled", busy: "pulling", done: "cached" })[st.pull],
+    "t-scr": (st) => SCR[st.scr],
+    "t-img": (st) => ({ none: "not pulled", busy: "pulling", done: "cached", never: "never pulled" })[st.pull],
     "t-fmt": "EMPTY", "t-pvc": "empty, 5Gi",
     "t-layers": (st) => st.pull === "busy" ? "layers arriving" : "layers unpacked",
-    "t-store": (st) => ({ none: "label-demo is not on this node", busy: "CRI-O is pulling label-demo", done: "label-demo cached on this node" })[st.pull],
-    "t-reg": (st) => st.pull === "busy" ? "serving the image's layers" : "holds the image"
+    "t-store": (st) => ({ none: "not on this node", busy: "CRI-O pulling", done: "cached on the node", never: "not used by pod pull" })[st.pull],
+    "t-reg": (st) => st.io === "fetch" ? "serving layers to the importer" : st.pull === "busy" ? "serving the image's layers" : "holds the image"
   };
   const LINES = { ctrl: ["Watching DataVolumes", "and PVCs"], kl: ["watching pods", "on this node"], imp: [], uc: [] };
   const TAGS = { bug: "Where it goes wrong", fix: "The fix" };
 
+  const IMP_POD = ["env IMPORTER_*:", "  SOURCE=registry", "  ENDPOINT=docker://", "    registry:5000/…", "/scratch: scratch PVC"];
   const IMP_MAIN = ["env IMPORTER_*:", "  SOURCE=http", "  ENDPOINT=http://", "    localhost:8100/…", "  READY_FILE, DONE_FILE"];
   const IMP_IMAGE = ["env IMPORTER_*:", "  SOURCE=registry", "  PULL_METHOD=node", "  IMAGE_ROOT_DIR=/image", "  ENV_FILE=/shared/env"];
   const UC_MAIN = ["/shared/server", "  -p 8100", "  -image-dir /disk"];
   const UC_IMAGE = ["/shared/env-extractor", "  -env-file", "  /shared/env"];
+  const POD_S = { ucx: "pod", iv: "podpull", pull: "never" };
   const DV_STEP = (code, s) => ({
     short: "DataVolume", w: 1,
     title: "Create the DataVolume",
@@ -925,6 +974,66 @@ spec:
   });
 
   const FLOWS = {
+    pod: {
+      label: "Pod pull", sub: "default",
+      steps: [
+        {
+          ...DV_STEP("pkg/controller/common/util.go:1953-1958", { ...POD_S, scr: "ghost" }),
+          body: "You create `registry-image-datavolume` without `pullMethod`, so it gets `pod`, the default. CDI creates its PVC prime, with no `registryImportMethod` annotation.",
+          lines: { ctrl: ["DataVolume created", "→ PVC prime-<uid>", "  no importMethod"] }
+        },
+        {
+          short: "Pod, scratch", w: 1.4, time: ["until the scratch PVC binds", "held", "bind"],
+          title: "Build the pod and its scratch PVC",
+          body: "The import controller creates `importer-prime-<uid>` with one container, `importer`, then the scratch PVC `prime-<uid>-scratch` that the pod mounts at `/scratch`. The pod stays Pending until it binds.",
+          note: "The scratch PVC is about the size of the target, uses CDIConfig's scratch storage class, and is owned by the pod.",
+          code: ["pkg/controller/import-controller.go:557-561", "pkg/controller/import-controller.go:652-655", "pkg/controller/import-controller.go:845-846", "pkg/controller/util.go:135-176"],
+          s: { ctrl: "podscratch", pod: "pending", imp: "spec", scr: "empty", ...POD_S },
+          lines: { ctrl: ["→ importer pod", "→ prime-<uid>-scratch", "  owned by the pod"], imp: IMP_POD }
+        },
+        {
+          short: "Start", w: 0.6,
+          title: "Start the importer",
+          body: "kubelet mounts the PVC prime and the scratch PVC and starts `importer`. The only image it needs is CDI's own.",
+          code: ["pkg/controller/import-controller.go:1179-1184", "pkg/controller/import-controller.go:1266-1276"],
+          s: { pod: "running", kl: "1", imp: "run", scr: "empty", ...POD_S },
+          text: { "t-dv": "ImportInProgress" },
+          lines: { kl: ["mount prime, scratch", "start importer", "  cdi-importer image"], imp: IMP_POD }
+        },
+        {
+          short: "Download", w: 3, time: ["image size ÷ registry speed, written to the scratch PVC", "ext", "download"],
+          title: "Download the image into scratch",
+          body: "The importer pulls `label-demo` itself, with the DataVolume's credentials: manifest, config, then layers until one holds a file under `disk/`. It writes that file to `/scratch/disk/`.",
+          note: "The bootc check reads the image's labels here (`containers.bootc=1`). Layers after the one with the disk are never downloaded.",
+          code: ["pkg/importer/registry-datasource.go:140-159", "pkg/importer/registry-datasource.go:381-414", "pkg/importer/registry-container.go:48-66", "pkg/importer/registry-extract.go:50-71"],
+          s: { pod: "running", imp: "run", scr: "busy", io: "fetch", ...POD_S },
+          text: { "t-dv": "ImportInProgress" },
+          lines: { imp: ["containers/image", "  manifest, config", "  bootc label? no", "layers → tar", "  → /scratch/disk/"] }
+        },
+        {
+          short: "Convert", w: 3.5, time: ["disk size ÷ storage speed, scratch PVC to PVC prime", "ext", "copy"],
+          title: "Convert from the scratch PVC",
+          body: "`qemu-img convert` reads `/scratch/disk/<file>` and writes raw `disk.img` to the PVC prime.",
+          code: ["pkg/importer/data-processor.go:174-183", "pkg/importer/data-processor.go:275-292", "pkg/image/qemu.go:102-116"],
+          s: { pod: "running", imp: "run", scr: "full", io: "scratch", ...POD_S },
+          text: { "t-dv": "ImportInProgress", "t-fmt": "WRITING", "t-pvc": "qemu-img writes raw" },
+          lines: { imp: ["qemu-img convert", "  /scratch/disk/<file>", "  -O raw", "  → /data/disk.img"] }
+        },
+        {
+          short: "Labels", w: 1,
+          title: "Labels from the image config",
+          body: "The `*_KUBEVIRT_IO_*` variables in the image config's `Env`, read during the download, become labels in the termination message. The importer exits 0.",
+          code: ["pkg/importer/registry-datasource.go:209-214", "pkg/importer/util.go:72-83"],
+          s: { pod: "done", imp: "run", scr: "full", ...POD_S },
+          text: { "t-dv": "ImportInProgress", "t-fmt": "RAW", "t-pvc": "disk.img written" },
+          lines: { imp: ["config Env", "  → 2 labels", "termination message", "exit 0"] }
+        },
+        {
+          ...RESULT_STEP(["pkg/controller/import-controller.go:406-410", "pkg/controller/import-controller.go:494-496", "pkg/controller/util.go:163-165"], { ...POD_S, scr: "gone", init: "none", uc: "none" }),
+          body: "The import controller reads the termination message, marks the PVC prime `Succeeded`, adds the two labels and deletes the pod. The scratch PVC goes with it, through its owner reference, and the populator rebinds the PV to `registry-image-datavolume`."
+        }
+      ]
+    },
     main: {
       label: "Server sidecar", sub: "main",
       steps: [
@@ -1075,6 +1184,30 @@ spec:
     ["DV", "status.phase", "Succeeded", "api-dv-phase"]];
   const API = {
     tones: { event: "data", file: "held", cluster: "ext", importer: "accent" },
+    pod: [
+      [["DV", "spec.source.registry.pullMethod", "not set, so pod, the default", "api-dv-pullmethod"],
+       ["DV", "status.phase", "ImportScheduled", "api-dv-phase"],
+       ["PVC", "annotations …/storage.import.source, …/endpoint", "registry, docker://registry:5000/label-demo", "api-pvc-source"],
+       ["PVC", "annotation …/storage.import.registryImportMethod", "absent, so pod pull", "api-pvc-method", "read"]],
+      [["Pod", "volume cdi-scratch-vol", "claim prime-<uid>-scratch, at /scratch", "api-pod-scratch"],
+       ["PVC", "prime-<uid>-scratch", "created, owned by the importer pod", "api-scratch-pvc"],
+       ["PVC", "annotations …/storage.condition.bound*", "false · CreatingScratchSpace, on the PVC prime", "api-pvc-bound"],
+       ["Pod", "env IMPORTER_SOURCE, IMPORTER_ENDPOINT", "registry, docker://registry:5000/label-demo", "api-pod-source"],
+       ["PVC", "annotation …/storage.pod.phase", "Pending", "api-pvc-phase"]],
+      [["PVC", "prime-<uid>-scratch", "Bound", "api-scratch-pvc"],
+       ["PVC", "annotations …/storage.condition.bound*", "removed from the PVC prime", "api-pvc-bound"],
+       ["Pod", "status.phase", "Running"],
+       ["PVC", "annotation …/storage.pod.phase", "Running", "api-pvc-phase"],
+       ["DV", "status.phase", "ImportInProgress", "api-dv-phase"]],
+      [["DV", "spec.source.registry.secretRef, certConfigMap", "used by the importer to log in", "api-dv-auth", "read"],
+       ["file", "/scratch/disk/<file>", "written as the layer streams in", "api-file-scratch"],
+       ["importer", "image labels containers.bootc, ostree.bootable", "not 1, so not a bootc image", "api-err-bootc", "read"],
+       ["DV", "condition Running", "False · ImagePullFailed, if the download fails", "api-dv-running", "dim"]],
+      [["DV", "status.progress", "rises as qemu-img copies"]],
+      [["Pod", "termination message of importer", "labels from the image config's Env, Import Complete", "api-pod-termmsg"],
+       ["Pod", "status.phase", "Succeeded"]],
+      [...RESULT, ["PVC", "prime-<uid>-scratch", "deleted with the pod, by its owner reference", "api-scratch-pvc"]]
+    ],
     main: [
       DV1,
       [["Pod", "container server", "label-demo image, /shared/server -p 8100", "api-pod-server"],
@@ -1122,66 +1255,74 @@ spec:
 
   const SURFACE = {
     label: "API surface",
-    title: "What node pull touches, object by object",
-    lede: "What you can see with `kubectl get -o yaml` and in the importer pod while it runs. The step buttons jump to where each entry first appears; entries follow the branch unless they say main.",
-    foot: "Names follow kubevirt/containerized-data-importer at `f3d1caf` (branch `refactor-dv-imagepull3`) and `c1ec771` (main): `pkg/controller/import-controller.go`, `pkg/controller/util.go`, `pkg/importer/registry-datasource.go`, `pkg/operator/controller/scc.go`, `pkg/controller/dataimportcron-controller.go`, `tools/cdi-env-extractor/main.go`.",
+    title: "What a registry import touches, object by object",
+    lede: "What you can see with `kubectl get -o yaml` and in the importer pod while it runs. The step buttons jump to where each entry first appears. Pod pull is the same on both refs; node-pull entries follow the branch unless they say main.",
+    foot: "Names follow kubevirt/containerized-data-importer at `f3d1caf` (branch `refactor-dv-imagepull3`) and `c1ec771` (main): `pkg/controller/import-controller.go`, `pkg/controller/util.go`, `pkg/importer/registry-datasource.go`, `pkg/importer/registry-container.go`, `pkg/apiserver/webhooks/util.go`, `pkg/operator/controller/scc.go`, `pkg/controller/dataimportcron-controller.go`, `tools/cdi-env-extractor/main.go`.",
     cards: [
       { title: "DataVolume", kind: "cdi.kubevirt.io/v1beta1", entries: [
-        { id: "api-dv-pullmethod", name: "`spec.source.registry.pullMethod: node`", text: "The node's container runtime pulls the image. The default, `pod`, pulls it inside the importer, into scratch space. The branch does not change the field.", go: "image/1" },
-        { id: "api-dv-phase", name: "`status.phase`", text: "Follows the importer pod through the PVC prime's annotations: a Pending pod is `ImportScheduled`, a Running one `ImportInProgress`.", go: "image/1" },
+        { id: "api-dv-pullmethod", name: "`spec.source.registry.pullMethod`", text: "`pod`, the default when the field is left out: the importer downloads the image into scratch space. `node`: the node's container runtime pulls it. The branch does not change the field.", go: "pod/1" },
+        { id: "api-dv-auth", name: "`spec.source.registry.secretRef`, `certConfigMap`", text: "Pod pull logs in to the registry with them. Node pull pulls as the node, with the runtime's credentials and CDI's own image pull secrets.", go: "pod/4" },
+        { id: "api-dv-only", name: "`spec.source.registry.imageStream`, `layer`", text: "The webhook accepts `imageStream` only with node pull, and `layer`, one layer of an OCI artifact, only with pod pull." },
+        { id: "api-dv-phase", name: "`status.phase`", text: "Follows the importer pod through the PVC prime's annotations: a Pending pod is `ImportScheduled`, a Running one `ImportInProgress`.", go: "pod/1" },
         { label: "phases", chain: [["ImportScheduled", "held"], ["ImportInProgress", "accent"], ["Succeeded", "ok"]] },
-        { id: "api-dv-running", name: "condition `Running`, reason `ImagePullFailed`", text: "Message `failed to pull image: registry:5000/label-demo`. On the branch it is also read from init container statuses, because `env-extractor` is the first container that needs the image.", go: "image/3" }
+        { id: "api-dv-running", name: "condition `Running`, reason `ImagePullFailed`", text: "Message `failed to pull image: …`. Pod pull reports its own download error. Node pull reads container statuses, and on the branch init container statuses too, because `env-extractor` is the first container that needs the image.", go: "pod/4" }
       ] },
       { title: "PersistentVolumeClaim prime-<uid>", kind: "v1 · the import populator's PVC prime", entries: [
-        { id: "api-pvc-method", name: "annotation `cdi.kubevirt.io/storage.import.registryImportMethod: node`", text: "Copied from `pullMethod`. With it, and source `registry`, the import controller builds the node-pull pod.", go: "image/1" },
-        { id: "api-pvc-source", name: "annotations `cdi.kubevirt.io/storage.import.source`, `…/storage.import.endpoint`", text: "`registry` and `docker://registry:5000/label-demo` on both refs. On main the pod's env said `http` anyway.", go: "image/1" },
-        { id: "api-pvc-phase", name: "annotation `cdi.kubevirt.io/storage.pod.phase`", text: "The importer pod's phase, copied on each reconcile, every 2 s while the import runs.", go: "image/2" },
-        { id: "api-pvc-labels", name: "labels `instancetype.kubevirt.io/default-instancetype`, `…/default-preference`", text: "From the image's `INSTANCETYPE_KUBEVIRT_IO_*` ENV, through the termination message. The populator copies labels named `*.kubevirt.io/…` on to the DataVolume's PVC.", go: "image/9" },
-        { id: "api-ev-succeeded", name: "event `ImportSucceeded`", text: "Normal, on the PVC prime: `Import Successful`.", go: "image/9" }
+        { id: "api-pvc-method", name: "annotation `cdi.kubevirt.io/storage.import.registryImportMethod`", text: "Copied from `pullMethod` when it is set. With `node` and source `registry`, the import controller builds the node-pull pod; without it, the pod-pull one.", go: "pod/1" },
+        { id: "api-pvc-source", name: "annotations `cdi.kubevirt.io/storage.import.source`, `…/storage.import.endpoint`", text: "`registry` and `docker://registry:5000/label-demo` in every flow. On main, node pull's pod env said `http` anyway.", go: "pod/1" },
+        { id: "api-pvc-phase", name: "annotation `cdi.kubevirt.io/storage.pod.phase`", text: "The importer pod's phase, copied on each reconcile, every 2 s while the import runs.", go: "pod/2" },
+        { id: "api-pvc-bound", name: "annotations `cdi.kubevirt.io/storage.condition.bound`, `.message`, `.reason`", text: "Pod pull only: `false`, `Creating scratch space`, `CreatingScratchSpace` while the scratch PVC is created, removed once it is bound.", go: "pod/2" },
+        { id: "api-pvc-labels", name: "labels `instancetype.kubevirt.io/default-instancetype`, `…/default-preference`", text: "From the image's `INSTANCETYPE_KUBEVIRT_IO_*` ENV, through the termination message. The populator copies labels named `*.kubevirt.io/…` on to the DataVolume's PVC.", go: "pod/7" },
+        { id: "api-ev-succeeded", name: "event `ImportSucceeded`", text: "Normal, on the PVC prime: `Import Successful`.", go: "pod/7" },
+        { sub: "PersistentVolumeClaim prime-<uid>-scratch · pod pull only" },
+        { id: "api-scratch-pvc", name: "the scratch PVC", text: "Created by the import controller right after the pod: `ReadWriteOnce`, the target's size plus filesystem overhead, CDIConfig's scratch storage class or the target's. Its owner is the importer pod, so it is deleted with it.", go: "pod/2" }
       ] },
-      { title: "Pod importer-prime-<uid>", kind: "v1 · what the branch changes", entries: [
-        { id: "api-pod-envx", name: "init containers `init`, `env-extractor`", text: "`init` copies `cdi-env-extractor` from the CDI importer image to `/shared`. `env-extractor` runs it inside the DataVolume's image: `/shared/env-extractor -env-file /shared/env`.", go: "image/2" },
-        { id: "api-pod-iv", name: "volume `image-volume`", text: "`image: {reference: registry:5000/label-demo, pullPolicy}`, with CDI's own pull policy, mounted at `/image` in `importer`. Kubernetes mounts image volumes read-only.", go: "image/2" },
-        { id: "api-pod-env", name: "env `IMPORTER_IMAGE_ROOT_DIR=/image`, `IMPORTER_ENV_FILE=/shared/env`", text: "New. The importer's registry source reads them with `IMPORTER_PULL_METHOD=node`.", go: "image/2" },
-        { id: "api-pod-source", name: "env `IMPORTER_SOURCE`, `IMPORTER_ENDPOINT`", text: "The branch keeps `registry` and the `docker://` URL. Main rewrote them to `http` and `http://localhost:8100/disk.img`.", go: "image/2" },
-        { id: "api-pod-termmsg", name: "termination message `labels`", text: "The same JSON on both refs. The branch builds it from `/shared/env` instead of `GET /info`.", go: "image/8" },
-        { sub: "On main only, removed by the branch" },
+      { title: "Pod importer-prime-<uid>", kind: "v1 · per pull method", entries: [
+        { id: "api-pod-scratch", name: "volume `cdi-scratch-vol` (pod pull)", text: "Claims `prime-<uid>-scratch`, mounted at `/scratch` in `importer`. Node pull has none.", go: "pod/2" },
+        { id: "api-pod-envx", name: "init containers `init`, `env-extractor` (branch)", text: "`init` copies `cdi-env-extractor` from the CDI importer image to `/shared`. `env-extractor` runs it inside the DataVolume's image: `/shared/env-extractor -env-file /shared/env`.", go: "image/2" },
+        { id: "api-pod-iv", name: "volume `image-volume` (branch)", text: "`image: {reference: registry:5000/label-demo, pullPolicy}`, with CDI's own pull policy, mounted at `/image` in `importer`. Kubernetes mounts image volumes read-only.", go: "image/2" },
+        { id: "api-pod-env", name: "env `IMPORTER_IMAGE_ROOT_DIR=/image`, `IMPORTER_ENV_FILE=/shared/env` (branch)", text: "New. The importer's registry source reads them with `IMPORTER_PULL_METHOD=node`.", go: "image/2" },
+        { id: "api-pod-source", name: "env `IMPORTER_SOURCE`, `IMPORTER_ENDPOINT`", text: "`registry` and the `docker://` URL in pod pull and on the branch. Main's node pull rewrote them to `http` and `http://localhost:8100/disk.img`.", go: "pod/2" },
+        { id: "api-pod-termmsg", name: "termination message `labels`", text: "The same JSON in every flow, built from the image config's `Env` (pod pull), `GET /info` (main) or `/shared/env` (branch).", go: "pod/6" },
+        { sub: "Node pull on main only, removed by the branch" },
         { id: "api-pod-server", name: "container `server`", text: "Ran `/shared/server -p 8100 -image-dir /disk` from the DataVolume's image for the whole import.", go: "main/2" },
         { id: "api-pod-ready", name: "env `IMPORTER_READY_FILE`, `IMPORTER_DONE_FILE`", text: "`/shared/ready` and `/shared/done`: the importer waited up to 60 s for the first and created the second to stop the server.", go: "main/2" }
       ] },
-      { title: "Files and binaries", kind: "/shared (emptyDir) · /usr/bin of the CDI importer image", entries: [
-        { id: "api-file-envx", name: "`/usr/bin/cdi-env-extractor`", text: "New, 30 lines: writes `os.Environ()` to a file. Built static (pure Go) so it runs in images without libc. Replaces `cdi-containerimage-server`.", go: "image/4" },
-        { id: "api-file-env", name: "`/shared/env`", text: "One `KEY=value` per line: the image's `ENV` plus what Kubernetes adds. Only names containing `KUBEVIRT_IO_` become labels.", go: "image/5" },
-        { id: "api-file-old", name: "`/shared/server`, `/shared/ready`, `/shared/done`", text: "Main only: the server binary, the disk file's name once the server listens, and the importer's signal to stop.", go: "main/3" }
+      { title: "Files and binaries", kind: "/scratch · /shared (emptyDir) · /usr/bin of the CDI importer image", entries: [
+        { id: "api-file-scratch", name: "`/scratch/disk/<file>` (pod pull)", text: "The first file under `disk/` in the image's layers, written while the layer streams in. Layers after it are not downloaded.", go: "pod/4" },
+        { id: "api-file-envx", name: "`/usr/bin/cdi-env-extractor` (branch)", text: "New, 30 lines: writes `os.Environ()` to a file. Built static (pure Go) so it runs in images without libc. Replaces `cdi-containerimage-server`.", go: "image/4" },
+        { id: "api-file-env", name: "`/shared/env` (branch)", text: "One `KEY=value` per line: the image's `ENV` plus what Kubernetes adds. Only names containing `KUBEVIRT_IO_` become labels.", go: "image/5" },
+        { id: "api-file-old", name: "`/shared/server`, `/shared/ready`, `/shared/done` (main)", text: "The server binary, the disk file's name once the server listens, and the importer's signal to stop.", go: "main/3" }
       ] },
-      { title: "What the branch needs from the cluster", kind: "Kubernetes · OpenShift · DataImportCron", wide: true, entries: [
-        { id: "api-k8s-iv", name: "Kubernetes image volumes (the `ImageVolume` feature)", text: "The importer pod uses the `image` volume source, so the API server, the kubelet and the container runtime must support it. At `f3d1caf` CDI neither checks for it nor falls back to the sidecar.", go: "image/2" },
+      { title: "What node pull on the branch needs from the cluster", kind: "Kubernetes · OpenShift · DataImportCron", wide: true, entries: [
+        { id: "api-k8s-iv", name: "Kubernetes image volumes (the `ImageVolume` feature)", text: "The importer pod uses the `image` volume source, so the API server, the kubelet and the container runtime must support it. At `f3d1caf` CDI neither checks for it nor falls back to the sidecar. Pod pull doesn't need it.", go: "image/2" },
         { id: "api-scc", name: "SCC `containerized-data-importer`: `volumes` adds `image`", text: "On OpenShift. Without it this SCC would not admit the importer pod.", go: "image/2" },
         { id: "api-dic", name: "DataImportCron digest pod", text: "The pod that makes the node pull a cron's image now runs `/shared/env-extractor -h` in it, instead of `/shared/server -h`." }
       ] },
       { title: "What fails, and what the user sees", kind: "the DataVolume's Running condition, from the importer's termination message", wide: true, entries: [
-        { id: "api-err-bootc", name: "bootc image", text: "Branch: the importer finds `/image/sysroot` or `/image/ostree` and fails with `bootc image detected: …`. The message names the `containers.bootc=1` labels, but node pull checks the directories. Main: the server exits before `/shared/ready`, and the user sees `Timeout waiting for file /shared/ready` after 60 s.", go: "image/6" },
-        { id: "api-err-file", name: "`/disk` must hold exactly one file", text: "Branch: the importer fails with `image directory contains more than one file`, or `… directory is empty`. Main: the server exits with `Invalid container image`, and the user again sees the 60 s timeout.", go: "image/6" }
+        { id: "api-err-bootc", name: "bootc image", text: "Pod pull: the importer reads the image's labels (`containers.bootc=1`, `ostree.bootable=1`) and fails with `bootc image detected: …`. Branch node pull: it finds `/image/sysroot` or `/image/ostree` and fails with the same message, which names the labels. Main node pull: the server exits before `/shared/ready`, and the user sees `Timeout waiting for file /shared/ready` after 60 s.", go: "pod/4" },
+        { id: "api-err-file", name: "the files under `/disk`", text: "Pod pull takes the first file it meets under `disk/`. Branch node pull needs exactly one and fails with `image directory contains more than one file`, or `… directory is empty`. Main node pull: the server exits with `Invalid container image`, and the user again sees the 60 s timeout.", go: "image/6" }
       ] }
     ],
-    back: [["compare/1", "← Side by side"], ["main/1", "Server sidecar flow"], ["image/1", "Image volume flow"]]
+    back: [["compare/1", "← Side by side"], ["pod/1", "Pod pull flow"], ["main/1", "Server sidecar flow"], ["image/1", "Image volume flow"]]
   };
 
   const CDI_IMG = "quay.io/kubevirt/cdi-importer:<version>";
   const TERM = "'{\"labels\":{…2 labels},\"message\":\"Import Complete\",…}'";
-  const dvObj = (inProgress, succeeded) => ({ kind: "DataVolume", name: "registry-image-datavolume", api: "cdi.kubevirt.io/v1beta1", card: "api-dv-pullmethod", steps: {
-    1: [{ by: "you", set: { "spec.source.registry.url": "docker://registry:5000/label-demo", "spec.source.registry.pullMethod": "node" } },
+  const dvObj = (inProgress, succeeded, node = true) => ({ kind: "DataVolume", name: "registry-image-datavolume", api: "cdi.kubevirt.io/v1beta1", card: "api-dv-pullmethod", steps: {
+    1: [{ by: "you", set: { "spec.source.registry.url": "docker://registry:5000/label-demo", ...(node ? { "spec.source.registry.pullMethod": "node" } : {}) } },
         { by: "you", rest: true, set: { "metadata.namespace": "default", "spec.storage.volumeMode": "Filesystem", "spec.storage.resources.requests.storage": "5Gi" } },
         { by: "DataVolume controller", set: { "status.phase": "ImportScheduled" } }],
     [inProgress]: { by: "DataVolume controller", set: { "status.phase": "ImportInProgress" } },
     [succeeded]: { by: "DataVolume controller", set: { "status.phase": "Succeeded" } }
   } });
-  const pvcObj = (running, succeeded) => ({ kind: "PersistentVolumeClaim", name: "prime-<uid>", note: "the PVC prime", api: "v1 · the populator's PVC prime", card: "api-pvc-method", steps: {
-    1: [{ by: "import populator", set: { "metadata.annotations[cdi.kubevirt.io/storage.import.source]": "registry", "metadata.annotations[cdi.kubevirt.io/storage.import.endpoint]": "docker://registry:5000/label-demo", "metadata.annotations[cdi.kubevirt.io/storage.import.registryImportMethod]": "node" } },
+  const pvcObj = (running, succeeded, node = true, extra = {}) => ({ kind: "PersistentVolumeClaim", name: "prime-<uid>", note: "the PVC prime", api: "v1 · the populator's PVC prime", card: "api-pvc-method", steps: {
+    1: [{ by: "import populator", set: { "metadata.annotations[cdi.kubevirt.io/storage.import.source]": "registry", "metadata.annotations[cdi.kubevirt.io/storage.import.endpoint]": "docker://registry:5000/label-demo", ...(node ? { "metadata.annotations[cdi.kubevirt.io/storage.import.registryImportMethod]": "node" } : {}) } },
         { by: "import populator", rest: true, set: { "metadata.namespace": "default", "metadata.ownerReferences[PersistentVolumeClaim].name": "registry-image-datavolume", "spec.volumeMode": "Filesystem", "spec.resources.requests.storage": "5Gi" } }],
     2: { by: "import controller", set: { "metadata.annotations[cdi.kubevirt.io/storage.import.importPodName]": "importer-prime-<uid>", "metadata.annotations[cdi.kubevirt.io/storage.pod.phase]": "Pending" } },
     [running]: { by: "import controller", set: { "metadata.annotations[cdi.kubevirt.io/storage.pod.phase]": "Running", "metadata.annotations[cdi.kubevirt.io/storage.condition.running]": "\"true\"", "metadata.annotations[cdi.kubevirt.io/storage.condition.running.reason]": "Pod is running" } },
-    [succeeded]: { by: "import controller", set: { "metadata.annotations[cdi.kubevirt.io/storage.pod.phase]": "Succeeded", "metadata.annotations[cdi.kubevirt.io/storage.condition.running]": "\"false\"", "metadata.annotations[cdi.kubevirt.io/storage.condition.running.reason]": "Completed", "metadata.labels[instancetype.kubevirt.io/default-instancetype]": "u1.small", "metadata.labels[instancetype.kubevirt.io/default-preference]": "fedora" } }
+    [succeeded]: { by: "import controller", set: { "metadata.annotations[cdi.kubevirt.io/storage.pod.phase]": "Succeeded", "metadata.annotations[cdi.kubevirt.io/storage.condition.running]": "\"false\"", "metadata.annotations[cdi.kubevirt.io/storage.condition.running.reason]": "Completed", "metadata.labels[instancetype.kubevirt.io/default-instancetype]": "u1.small", "metadata.labels[instancetype.kubevirt.io/default-preference]": "fedora" } },
+    ...extra
   } });
   const podRest = (extra) => ({ by: "import controller", rest: true, set: {
     "metadata.namespace": "default",
@@ -1193,8 +1334,38 @@ spec:
     "spec.volumes[shared-volume].emptyDir": "{}",
     "spec.restartPolicy": "OnFailure"
   } });
+  const BOUND = "metadata.annotations[cdi.kubevirt.io/storage.condition.bound]";
 
   const YAML = {
+    pod: [
+      dvObj(3, 7, false),
+      { kind: "Pod", name: "importer-prime-<uid>", api: "v1", card: "api-pod-scratch", gone: 7, goneBy: "import controller", steps: {
+        2: [{ by: "import controller", set: {
+              "spec.containers[importer].image": CDI_IMG,
+              "spec.containers[importer].env[IMPORTER_SOURCE].value": "registry",
+              "spec.containers[importer].env[IMPORTER_ENDPOINT].value": "docker://registry:5000/label-demo",
+              "spec.containers[importer].volumeMounts[cdi-scratch-vol].mountPath": "/scratch",
+              "spec.volumes[cdi-scratch-vol].persistentVolumeClaim.claimName": "prime-<uid>-scratch",
+              "status.phase": "Pending" } },
+            { by: "import controller", rest: true, set: {
+              "metadata.namespace": "default",
+              "metadata.ownerReferences[PersistentVolumeClaim].name": "prime-<uid>",
+              "spec.containers[importer].volumeMounts[cdi-data-vol].mountPath": "/data",
+              "spec.volumes[cdi-data-vol].persistentVolumeClaim.claimName": "prime-<uid>",
+              "spec.restartPolicy": "OnFailure" } }],
+        3: { by: "kubelet", set: { "status.containerStatuses[importer].state.running.startedAt": "<time>", "status.phase": "Running" } },
+        6: { by: "kubelet", del: ["status.containerStatuses[importer].state.running.startedAt"], set: { "status.containerStatuses[importer].state.terminated.exitCode": "0", "status.containerStatuses[importer].state.terminated.message": TERM, "status.phase": "Succeeded" } }
+      } },
+      { kind: "PersistentVolumeClaim", name: "prime-<uid>-scratch", note: "the scratch PVC", api: "v1 · scratch space", card: "api-scratch-pvc", gone: 7, goneBy: "garbage collector, with its owner pod", steps: {
+        2: [{ by: "import controller", set: { "metadata.ownerReferences[Pod].name": "importer-prime-<uid>", "spec.accessModes[ReadWriteOnce]": "", "spec.resources.requests.storage": "<5Gi plus filesystem overhead>", "status.phase": "Pending" } },
+            { by: "import controller", rest: true, set: { "metadata.namespace": "default", "metadata.labels[app]": "containerized-data-importer" } }],
+        3: { by: "CSI", set: { "status.phase": "Bound" } }
+      } },
+      pvcObj(3, 7, false, {
+        2: { by: "import controller", set: { "metadata.annotations[cdi.kubevirt.io/storage.import.importPodName]": "importer-prime-<uid>", "metadata.annotations[cdi.kubevirt.io/storage.pod.phase]": "Pending", [BOUND]: "\"false\"", [BOUND.replace("]", ".message]")]: "Creating scratch space", [BOUND.replace("]", ".reason]")]: "CreatingScratchSpace" } },
+        3: { by: "import controller", del: [BOUND, BOUND.replace("]", ".message]"), BOUND.replace("]", ".reason]")], set: { "metadata.annotations[cdi.kubevirt.io/storage.pod.phase]": "Running", "metadata.annotations[cdi.kubevirt.io/storage.condition.running]": "\"true\"", "metadata.annotations[cdi.kubevirt.io/storage.condition.running.reason]": "Pod is running" } }
+      })
+    ],
     main: [
       dvObj(5, 8),
       { kind: "Pod", name: "importer-prime-<uid>", api: "v1", card: "api-pod-server", gone: 8, goneBy: "import controller", steps: {
@@ -1267,16 +1438,23 @@ spec:
     ["Importer pod", (st) => POD[st.pod]],
     ["Disk read from", (st, t) => st.io === "http" ? ["HTTP, localhost:8100", "data"]
       : st.io === "read" ? ["/image, the mount", "data"]
+      : st.io === "fetch" ? ["registry → scratch", "ext"]
+      : st.io === "scratch" ? ["the scratch PVC", "data"]
       : t["t-fmt"] === "RAW" ? ["copy finished", "ok"] : ["not yet", ""]],
     ["Image on the node", (st, t) => [t["t-img"], { busy: "ext", done: "ok" }[st.pull] || ""]],
     ["DataVolume", (st, t) => [t["t-dv"], t["t-dv"] === "Succeeded" ? "ok" : ""]]
   ];
   const LANES = [
     ["Importer pod", (st) => ({ none: ["none", ""], pending: ["held", "Pending"], init: ["held hatch", "init"], running: ["ok", "Running"], done: ["ok", "done"], deleted: ["none", "deleted"] })[st.pod]],
-    ["Image", (st, s, i, prev) => st.pull === "busy" ? ["ext hatch", "pulling"]
+    ["Image on node", (st, s, i, prev) => st.pull === "busy" ? ["ext hatch", "pulling"]
       : st.pull === "done" ? ["ext outline", prev && prev.pull === "done" ? "" : "cached"]
       : ["none", ""]],
-    ["Disk copy", (st) => st.io === "http" ? ["data", "HTTP → nbdkit → qemu-img"] : st.io === "read" ? ["data", "qemu-img from /image"] : ["none", ""]]
+    ["Scratch PVC", (st, s, i, prev) => ["empty", "busy", "full"].includes(st.scr) ? ["ext outline", prev && ["empty", "busy", "full"].includes(prev.scr) ? "" : "bound"] : ["none", ""]],
+    ["Disk data", (st) => st.io === "http" ? ["data", "HTTP → nbdkit → qemu-img"]
+      : st.io === "read" ? ["data", "qemu-img from /image"]
+      : st.io === "fetch" ? ["ext hatch", "registry → /scratch"]
+      : st.io === "scratch" ? ["data", "qemu-img from /scratch"]
+      : ["none", ""]]
   ];
 
   const VIEWS = [...(INTRO ? ["intro"] : []), ...Object.keys(FLOWS), ...(COMPARE ? ["compare"] : []), ...(SURFACE ? ["surface"] : [])];
