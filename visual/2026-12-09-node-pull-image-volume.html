@@ -534,6 +534,17 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
 @media (max-width: 1240px) { .intro-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 920px) { .intro-grid.four { grid-template-columns: minmax(0, 1fr); } }
 .tabs .tab { padding: 12px 8px 10px; font-size: 14.5px; gap: 6px; }
+.fd-beyond { padding: 18px 24px 20px; display: grid; gap: 10px; }
+.fd-beyond h3 { margin: 0; }
+.fd-beyond dl { margin: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px 16px; }
+.fd-beyond dt { font: 500 16px/1.45 var(--font-body); color: var(--ink); }
+.fd-beyond dd { margin: 0; color: var(--ink-2); line-height: 1.45; max-width: 110ch; }
+.page[data-mode="presentation"] .fd-beyond dd, .page[data-mode="presentation"] .fd-beyond dt { font-size: 17px; }
+@media (max-width: 920px) { .fd-beyond dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fd-beyond dd { margin-bottom: 8px; } }
+.thanks-card { padding: 22px 26px 24px; gap: 10px; }
+.thanks-card h3 { font: 400 26px/1.2 var(--font-display); color: var(--ink); }
+.thanks-tag { justify-self: start; padding: 4px 10px; border-radius: 999px; font: 500 12px/1.3 var(--font-mono); background: var(--accent-wash); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.thanks-card p.thanks-link { font-size: 14px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -965,7 +976,7 @@ spec:
           <span class="fd-val ok"><b>0 of 137</b> failed</span>
         </div>
       </div>
-      <div class="intro-grid four">
+      <div class="intro-grid three">
         <div class="panel intro-card">
           <h3>Why</h3>
           <p>With the server sidecar, the importer waits at most 60 s for <code>/shared/ready</code>, and that wait includes pulling your image.</p>
@@ -978,10 +989,14 @@ spec:
           <h3>Fix</h3>
           <p>kubelet pulls an image volume's image before any container starts, so nothing waits on the pull. PR #4237 closed issue #4253 and shipped in v1.67.0.</p>
         </div>
-        <div class="panel intro-card">
-          <h3>Adoption</h3>
-          <p>Azure Linux opened <a href="https://github.com/microsoft/azurelinux/pull/20495" target="_blank" rel="noopener">a test PR</a> on Nov 23 to backport the change onto its CDI 1.62.0 package. It is still open.</p>
-        </div>
+      </div>
+      <div class="panel fd-beyond">
+        <h3>Beyond CDI</h3>
+        <dl>
+          <dt>OpenShift</dt><dd>A <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237#issuecomment-5671938692" target="_blank" rel="noopener">review question</a> from @cwedgwood (Microsoft) on #4237 showed that OpenShift's image policy admission resolved ImageStream names only for containers, not for image volumes, which node pull with <code>imageStream</code> needs. Filed as <a href="https://redhat.atlassian.net/browse/OCPBUGS-127118" target="_blank" rel="noopener">OCPBUGS-127118</a> and fixed in <a href="https://github.com/openshift/apiserver-library-go/pull/167" target="_blank" rel="noopener">apiserver-library-go#167</a> for OpenShift 5.1; the 5.0 backport (<a href="https://github.com/openshift/apiserver-library-go/pull/169" target="_blank" rel="noopener">#169</a>) is open.</dd>
+          <dt>Azure Linux (Microsoft)</dt><dd>Testing a backport of #4237 onto its CDI 1.62.0 package (<a href="https://github.com/microsoft/azurelinux/pull/20495" target="_blank" rel="noopener">azurelinux#20495</a>, opened Nov 23, still open).</dd>
+          <dt>Red Hat and Microsoft</dt><dd>Partners since 2015. Azure Red Hat OpenShift is jointly engineered, and OpenShift Virtualization, which ships CDI, has been generally available on it since Microsoft Ignite 2025.</dd>
+        </dl>
       </div>
       <details class="panel fd-quote">
         <summary>The comment, as posted</summary>
@@ -991,11 +1006,40 @@ spec:
           <p>The ordering guarantee noted above, that kubelet pulls image volume images before starting any containers, is what removes the race.</p>
         </blockquote>
       </details>
-      <p class="intro-src">Sources: <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237#issuecomment-5359543249" target="_blank" rel="noopener">the comment</a> · <a href="https://github.com/kubevirt/containerized-data-importer/issues/4253" target="_blank" rel="noopener">issue #4253</a> (closed by #4237 on 2026-12-02) · <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237" target="_blank" rel="noopener">PR #4237</a> (merged as <code>d333d8a</code>) · <a href="https://github.com/kubevirt/containerized-data-importer/pull/4378" target="_blank" rel="noopener">backport #4378</a> (in v1.67.0) · <a href="https://github.com/microsoft/azurelinux/pull/20495" target="_blank" rel="noopener">azurelinux#20495</a> (<code>[test]</code>, open)</p>
+      <p class="intro-src">Sources: <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237#issuecomment-5359543249" target="_blank" rel="noopener">the field-data comment</a> (Aug 20) · <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237#issuecomment-5671938692" target="_blank" rel="noopener">the ImageStream question</a> (Sep 14) · <a href="https://github.com/kubevirt/containerized-data-importer/issues/4253" target="_blank" rel="noopener">issue #4253</a> (closed by #4237 on 2026-12-02) · <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237" target="_blank" rel="noopener">PR #4237</a> (merged as <code>d333d8a</code>) · <a href="https://github.com/kubevirt/containerized-data-importer/pull/4378" target="_blank" rel="noopener">backport #4378</a> (in v1.67.0) · <a href="https://redhat.atlassian.net/browse/OCPBUGS-127118" target="_blank" rel="noopener">OCPBUGS-127118</a> · <a href="https://github.com/openshift/apiserver-library-go/pull/167" target="_blank" rel="noopener">apiserver-library-go#167</a> (merged 2026-11-05) · <a href="https://github.com/openshift/apiserver-library-go/pull/169" target="_blank" rel="noopener">#169</a> (5.0 backport, <a href="https://redhat.atlassian.net/browse/OCPBUGS-140639" target="_blank" rel="noopener">OCPBUGS-140639</a>, open) · <a href="https://github.com/microsoft/azurelinux/pull/20495" target="_blank" rel="noopener">azurelinux#20495</a> (<code>[test]</code>, open) · <a href="https://azure.microsoft.com/en-us/blog/a-decade-of-open-innovation-celebrating-10-years-of-microsoft-and-red-hat-partnership/" target="_blank" rel="noopener">Microsoft: 10 years of partnership</a> · <a href="https://redhat.com/en/microsoft" target="_blank" rel="noopener">Red Hat: Red Hat and Microsoft</a></p>
       <div class="back-row">
         <button class="nav-btn" data-go="main/4" type="button">Where it fails: Before, step 4</button>
         <button class="nav-btn" data-go="image/3" type="button">Where it's gone: After, step 3</button>
         <button class="nav-btn" data-go="compare" type="button">Compare all three</button>
+      </div>
+    </section>
+    <section id="view-thanks" class="compare thanks" aria-label="Thanks" hidden>
+      <div class="cmp-head">
+        <h2>Thanks</h2>
+      </div>
+      <div class="intro-grid three">
+        <div class="panel intro-card thanks-card">
+          <span class="thanks-tag">paved the way</span>
+          <h3>Barak Mordehai</h3>
+          <p>VEP 16 brought Kubernetes image volumes to KubeVirt, mounting OCI images as volumes in virt-launcher. CDI's node pull follows the same idea.</p>
+          <p class="thanks-link"><a href="https://github.com/kubevirt/enhancements/pull/5" target="_blank" rel="noopener">kubevirt/enhancements#5</a> · @Barakmor1</p>
+        </div>
+        <div class="panel intro-card thanks-card">
+          <span class="thanks-tag">shaped the PR</span>
+          <h3>Alex Kalenyuk and Adi Aloni</h3>
+          <p>Reviewed PR #4237 and helped flesh it out.</p>
+          <p class="thanks-link"><a href="https://github.com/kubevirt/containerized-data-importer/pull/4237" target="_blank" rel="noopener">containerized-data-importer#4237</a> · @akalenyu · @Acedus</p>
+        </div>
+        <div class="panel intro-card thanks-card">
+          <span class="thanks-tag">built this page</span>
+          <h3>Noam Assouline</h3>
+          <p>i-need-to-see-it turns a code path into an interactive explainer built from the real code. Every tab here came out of it.</p>
+          <p class="thanks-link"><a href="https://github.com/noamasu/i-need-to-see-it" target="_blank" rel="noopener">noamasu/i-need-to-see-it</a> · @noamasu</p>
+        </div>
+      </div>
+      <div class="back-row">
+        <button class="nav-btn" data-go="field" type="button">← Why it matters</button>
+        <button class="nav-btn" data-go="intro" type="button">Back to the start</button>
       </div>
     </section>
 
@@ -1011,7 +1055,7 @@ spec:
   </main>
 
   <footer class="foot">
-    <p>Follows kubevirt/containerized-data-importer at two refs. Pod pull and the image-volume flow follow PR #4237 as merged to main, <code>d333d8a</code> (2026-12-02), the same code as branch <code>refactor-dv-imagepull3</code> at <code>f3d1caf</code>; release v1.67.0 carries it through backport #4378. The server-sidecar flow follows main just before the merge, <code>c1ec771</code> (2026-11-26); that path shipped from v1.40.0 through v1.66. Pod pull is the same at both refs. Main files: <code>pkg/controller/import-controller.go</code> (the importer pod, the scratch PVC), <code>pkg/importer/registry-datasource.go</code>, <code>registry-container.go</code> and <code>registry-extract.go</code> (the importer's registry source), <code>tools/cdi-env-extractor/main.go</code>, and before #4237 <code>tools/cdi-containerimage-server/main.go</code> and <code>pkg/importer/http-datasource.go</code>. The ENV-to-label rule is in <code>doc/image-from-registry.md</code>. The Background tab also follows kubevirt/kubevirt at <code>de139ae</code> (2026-08-26, after v1.9.0-beta.0) for containerDisk, dataVolumeTemplates and <code>inferFromVolume</code>. The Why it matters tab quotes a comment on PR #4237, whose numbers were not measured for this page, and links a test PR in microsoft/azurelinux. The kubelet and CRI-O steps follow their documented behavior; their source was not read.</p>
+    <p>Follows kubevirt/containerized-data-importer at two refs. Pod pull and the image-volume flow follow PR #4237 as merged to main, <code>d333d8a</code> (2026-12-02), the same code as branch <code>refactor-dv-imagepull3</code> at <code>f3d1caf</code>; release v1.67.0 carries it through backport #4378. The server-sidecar flow follows main just before the merge, <code>c1ec771</code> (2026-11-26); that path shipped from v1.40.0 through v1.66. Pod pull is the same at both refs. Main files: <code>pkg/controller/import-controller.go</code> (the importer pod, the scratch PVC), <code>pkg/importer/registry-datasource.go</code>, <code>registry-container.go</code> and <code>registry-extract.go</code> (the importer's registry source), <code>tools/cdi-env-extractor/main.go</code>, and before #4237 <code>tools/cdi-containerimage-server/main.go</code> and <code>pkg/importer/http-datasource.go</code>. The ENV-to-label rule is in <code>doc/image-from-registry.md</code>. The Background tab also follows kubevirt/kubevirt at <code>de139ae</code> (2026-08-26, after v1.9.0-beta.0) for containerDisk, dataVolumeTemplates and <code>inferFromVolume</code>. The Why it matters tab quotes a comment on PR #4237, whose numbers were not measured for this page; it also links the OpenShift bug OCPBUGS-127118 that a review question on #4237 led to, a test PR in microsoft/azurelinux, and Microsoft's and Red Hat's partnership pages (read 2026-12-10). The kubelet and CRI-O steps follow their documented behavior; their source was not read.</p>
   </footer>
 </div>
 
@@ -1087,7 +1131,7 @@ spec:
 
   const FLOWS = {
     pod: {
-      label: "Pod pull", sub: "default",
+      label: "Pod pull",
       steps: [
         {
           ...DV_STEP("pkg/controller/common/util.go:1953-1958", { ...POD_S, scr: "ghost" }),
@@ -1285,7 +1329,8 @@ spec:
   const COMPARE = "Compare all three";
   const FIELD = "Why it matters"; // static tab: field data from a comment on PR #4237, and downstream adoption
   // Tab order: the talk path, numbered, then a "more" divider and the reference tabs. Next walks this order.
-  const TALK = ["intro", "main", "image", "field"];
+  const THANKS = "Thanks"; // static tab: acknowledgments, the last stop of the talk
+  const TALK = ["intro", "main", "image", "field", "thanks"];
   const MORE = ["pod", "compare", "surface"];
   const SUBS = {};
 
@@ -1413,6 +1458,7 @@ spec:
       ] },
       { title: "What node pull from v1.67 needs from the cluster", kind: "Kubernetes · OpenShift · DataImportCron", wide: true, entries: [
         { id: "api-k8s-iv", name: "Kubernetes image volumes (the `ImageVolume` feature)", text: "The importer pod uses the `image` volume source, so the API server, the kubelet and the container runtime must support it. At `d333d8a` CDI neither checks for it nor falls back to the sidecar. Pod pull doesn't need it.", go: "image/2" },
+        { id: "api-ocp-is", name: "OpenShift ImageStreams (`registry.imageStream`)", text: "For node pull with an ImageStream, CDI sets `alpha.image.policy.openshift.io/resolve-names: \"*\"` on the importer pod so OpenShift resolves the name. Image policy admission resolved only container images, so the `image-volume` reference stayed unresolved: OCPBUGS-127118, fixed by `openshift/apiserver-library-go#167` for OpenShift 5.1; the 5.0 backport (#169, OCPBUGS-140639) is open. Not tested for this page.", go: "image/2" },
         { id: "api-scc", name: "SCC `containerized-data-importer`: `volumes` adds `image`", text: "On OpenShift. Without it this SCC would not admit the importer pod.", go: "image/2" },
         { id: "api-dic", name: "DataImportCron digest pod", text: "The pod that makes the node pull a cron's image now runs `/shared/env-extractor -h` in it, instead of `/shared/server -h`." }
       ] },
@@ -1575,7 +1621,7 @@ spec:
   ];
 
   const VIEWS = [...TALK, ...MORE];
-  const STATIC = { ...(INTRO && { intro: INTRO }), ...(COMPARE && { compare: COMPARE }), ...(FIELD && { field: FIELD }), ...(SURFACE && { surface: SURFACE.label }) };
+  const STATIC = { ...(INTRO && { intro: INTRO }), ...(COMPARE && { compare: COMPARE }), ...(FIELD && { field: FIELD }), ...(THANKS && { thanks: THANKS }), ...(SURFACE && { surface: SURFACE.label }) };
   document.querySelector(".page").dataset.mode = MODE;
   const $ = (id) => document.getElementById(id);
   if (!INTRO) { const el = $("view-intro"); if (el) el.remove(); }
