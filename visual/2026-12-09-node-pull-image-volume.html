@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>[hidden] { display: none !important; }</style>
 <title>CDI registry import</title>
-<meta name="claude:search" content="An interactive step-by-step diagram of how CDI imports a disk image from a container registry into a PVC, comparing pod pull, node pull with a server sidecar on main, and node pull with an image volume on a development branch. Viewers step through each flow on a schematic of the control plane, the node, the importer pod, the scratch PVC, the node's image store, the registry and the PVC, with a side-by-side timeline, an API surface tab and a YAML drawer. A technical explainer or sequence diagram for KubeVirt CDI.">
+<meta name="claude:search" content="An interactive step-by-step diagram of how CDI imports a disk image from a container registry into a PVC, comparing pod pull, node pull with a server sidecar (up to v1.66), and node pull with an image volume (from v1.67, PR #4237). Viewers step through each flow on a schematic of the control plane, the node, the importer pod, the scratch PVC, the node's image store, the registry and the PVC, with a background tab on containerDisk, CDI and DataVolumes, a side-by-side timeline, field data on the 60-second ready-file timeout, an API surface tab and a YAML drawer. A technical explainer or sequence diagram for KubeVirt CDI.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: a schematic sheet (the stage) beside a narration column, with the step rail and timeline lanes under it; a side-by-side view carries the comparison.
@@ -508,6 +508,25 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
 .page[data-mode="presentation"] .intro-card p:not(.takeaway) { font-size: 18px; line-height: 1.5; }
 .page[data-mode="presentation"] .intro-card h3 { font-size: 22px; }
 @media (max-width: 920px) { .intro-grid.three { grid-template-columns: minmax(0, 1fr); } }
+.fd-card { padding: 22px 24px; display: grid; gap: 16px; }
+.fd-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) 170px; gap: 16px; align-items: center; }
+.fd-lbl { font: 500 16px/1.3 var(--font-body); color: var(--ink); }
+.fd-track { height: 34px; border-radius: 6px; background: var(--ok-wash); box-shadow: inset 0 0 0 1px var(--line-2); overflow: hidden; }
+.fd-fill { height: 100%; background: var(--ok); }
+.fd-fill.bad { background: var(--bug); }
+.fd-val { font: 400 16px/1.3 var(--font-body); color: var(--ink-2); }
+.fd-val b { font: 600 22px/1 var(--font-display); }
+.fd-val.bad b { color: var(--bug-ink); }
+.fd-val.ok b { color: var(--ok-ink); }
+.field .intro-grid { margin-top: 0; }
+.fd-quote { padding: 14px 24px; }
+.fd-quote summary { cursor: pointer; font: 500 15px/1.4 var(--font-body); color: var(--ink); }
+.fd-quote blockquote { margin: 12px 0 4px; padding-left: 16px; border-left: 3px solid var(--line-2); color: var(--ink-2); font-size: 15px; }
+.fd-quote blockquote p { margin: 0 0 10px; max-width: 80ch; }
+.fd-quote code, .field code { white-space: normal; overflow-wrap: anywhere; }
+.field .intro-src { margin: 0; font-size: 13px; color: var(--muted); }
+.page[data-mode="presentation"] .field .fd-lbl, .page[data-mode="presentation"] .field .fd-val { font-size: 18px; }
+@media (max-width: 920px) { .fd-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 </style>
 </head>
 <body>
@@ -530,7 +549,7 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
     <button class="dark-switch" id="dark-btn" type="button" role="switch" aria-checked="false" title="Dark mode (D)">Dark<span class="track"></span></button>
     <div class="title-block">
       <p class="eyebrow">CDI · registry import · DataVolume spec.source.registry.pullMethod</p>
-      <h1>Registry import three ways: pod pull, and node pull before and after this branch</h1>
+      <h1>Registry import three ways: pod pull, and node pull before and after PR #4237</h1>
       <p class="lede"><code>registry-image-datavolume</code> imports <code>registry:5000/label-demo</code>, the fedora demo disk plus two <code>*_KUBEVIRT_IO_*</code> ENV lines. Pod pull, the default, downloads the image in the importer; node pull leaves that to the node's CRI-O. Watch how the disk bytes reach the PVC, and which containers run the user's image.</p>
     </div>
     <div class="controls">
@@ -565,7 +584,7 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
         <p>A VM lists its DataVolumes in <code>dataVolumeTemplates</code>; KubeVirt creates them and boots from their PVCs once CDI has filled them. The image's <code>*_KUBEVIRT_IO_*</code> ENV lines become PVC labels that can pick the VM's instancetype.</p>
         <p class="takeaway">A containerDisk boots as it is and forgets; a DataVolume has CDI copy it into a PVC that keeps the changes.</p>
       </div>
-      <p class="intro-src">Sources: KubeVirt <code>de139ae</code> <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/docs/container-register-disks.md" target="_blank" rel="noopener">container-register-disks.md</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/ephemeral-disk/ephemeral-disk.go#L143-L155" target="_blank" rel="noopener">ephemeral-disk.go:143-155</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/virt-controller/watch/vm/vm.go#L512-L573" target="_blank" rel="noopener">vm.go:512-573</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/instancetype/infer/volume.go#L135-L179" target="_blank" rel="noopener">infer/volume.go:135-179</a>; CDI <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/README.md" target="_blank" rel="noopener">README.md</a> · <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/pkg/controller/datavolume/util.go#L620-L633" target="_blank" rel="noopener">datavolume/util.go:620-633</a></p>
+      <p class="intro-src">Sources: KubeVirt <code>de139ae</code> <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/docs/container-register-disks.md" target="_blank" rel="noopener">container-register-disks.md</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/ephemeral-disk/ephemeral-disk.go#L143-L155" target="_blank" rel="noopener">ephemeral-disk.go:143-155</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/virt-controller/watch/vm/vm.go#L512-L573" target="_blank" rel="noopener">vm.go:512-573</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/instancetype/infer/volume.go#L135-L179" target="_blank" rel="noopener">infer/volume.go:135-179</a>; CDI <a href="https://github.com/kubevirt/containerized-data-importer/blob/d333d8aa1553154204e746ac1940a949233a3f5e/README.md" target="_blank" rel="noopener">README.md</a> · <a href="https://github.com/kubevirt/containerized-data-importer/blob/d333d8aa1553154204e746ac1940a949233a3f5e/pkg/controller/datavolume/util.go#L620-L633" target="_blank" rel="noopener">datavolume/util.go:620-633</a></p>
       <div class="back-row">
         <button class="nav-btn primary" data-go="pod" type="button">Start the walkthrough →</button>
         <button class="nav-btn" data-go="compare" type="button">Jump to Side by side</button>
@@ -798,7 +817,7 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
       </div>
 
       <div class="panel cmp-chart-wrap">
-        <div class="cmp-chart" role="img" aria-label="Schematic timeline. In pod pull the pod waits for its scratch PVC, then the importer downloads the image into it and converts from there. In node pull on main the importer starts and waits while the node pulls the image, then a server container from the image serves the disk over HTTP. In node pull on the branch the node pulls the image before anything starts, two short init containers run, and the importer converts straight from the image mounted at /image.">
+        <div class="cmp-chart" role="img" aria-label="Schematic timeline. In pod pull the pod waits for its scratch PVC, then the importer downloads the image into it and converts from there. In node pull up to v1.66 the importer starts and waits while the node pulls the image, then a server container from the image serves the disk over HTTP. In node pull from v1.67 the node pulls the image before anything starts, two short init containers run, and the importer converts straight from the image mounted at /image.">
           <div class="cmp-row">
             <div class="cmp-name">pod pull</div>
             <div class="cmp-lanes">
@@ -816,7 +835,7 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
             </div>
           </div>
           <div class="cmp-row">
-            <div class="cmp-name">node, main</div>
+            <div class="cmp-name">node, ≤1.66</div>
             <div class="cmp-lanes">
               <div class="cmp-callouts"><span class="callout held" style="left:9%">init</span><span class="callout held" style="left:87.5%">/info</span></div>
               <div class="cmp-track">
@@ -833,7 +852,7 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
             </div>
           </div>
           <div class="cmp-row">
-            <div class="cmp-name">node, branch</div>
+            <div class="cmp-name">node, 1.67+</div>
             <div class="cmp-lanes">
               <div class="cmp-callouts"><span class="callout held" style="left:35%">init, env, mount</span><span class="callout held" style="left:88.5%">labels</span></div>
               <div class="cmp-track">
@@ -868,11 +887,11 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
         </ul>
       </div>
 
-      <p class="takeaway">Pod pull downloads the image in the importer, into a scratch PVC, and converts from there. Node pull hands the download to the node's CRI-O and needs no scratch. On main the importer then reads the disk over HTTP from a server injected into the image; on this branch it reads it from the image mounted at /image.</p>
+      <p class="takeaway">Pod pull downloads the image in the importer, into a scratch PVC, and converts from there. Node pull hands the download to the node's CRI-O and needs no scratch. Up to v1.66 the importer then reads the disk over HTTP from a server injected into the image; from v1.67 it reads it from the image mounted at /image.</p>
 
       <div class="panel table-wrap">
         <table class="cmp-table">
-          <thead><tr><th scope="col"></th><th scope="col">pod pull · the default</th><th scope="col">node pull · main</th><th scope="col" class="hl">node pull · this branch</th></tr></thead>
+          <thead><tr><th scope="col"></th><th scope="col">pod pull · the default</th><th scope="col">node pull · up to v1.66</th><th scope="col" class="hl">node pull · v1.67+ (#4237)</th></tr></thead>
           <tbody>
             <tr><th scope="row">Who downloads the image</th><td>The importer, with containers/image, using the DataVolume's <code>secretRef</code> and <code>certConfigMap</code></td><td colspan="2">The node's CRI-O, as the node: its own credentials and CDI's image pull secrets</td></tr>
             <tr><th scope="row">What the importer is told</th><td><code>IMPORTER_SOURCE=registry</code>, the <code>docker://</code> URL</td><td><code>IMPORTER_SOURCE=http</code>, <code>http://localhost:8100/disk.img</code></td><td><code>IMPORTER_SOURCE=registry</code>, the <code>docker://</code> URL, <code>IMPORTER_PULL_METHOD=node</code></td></tr>
@@ -895,7 +914,7 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
         <div class="howto-text">
           <h3>How to ask for it</h3>
           <p>Leave <code>pullMethod</code> out of <code>spec.source.registry</code>, or set it to <code>pod</code>, for pod pull. Set it to <code>node</code> for node pull.</p>
-          <p>The branch changes no API field. Pod pull is the same on main and on the branch; node pull keeps its name and its manifest, and now needs image volumes on the cluster.</p>
+          <p>PR #4237 changes no API field. Pod pull is the same before and after it; node pull keeps its name and its manifest, and now needs image volumes on the cluster.</p>
         </div>
         <div class="panel code-card">
           <div class="code-head"><span>registry-image-datavolume.yaml</span><button class="copy-btn" data-copy="yaml" type="button">Copy</button></div>
@@ -922,6 +941,52 @@ spec:
         <button class="nav-btn" data-go="pod" type="button">Pod pull flow</button>
       </div>
     </section>
+    <section id="view-field" class="compare field" aria-label="Field data" hidden>
+      <div class="cmp-head">
+        <h2>Field data: all 93 pulls over 60 s failed their first attempt</h2>
+        <p>230 importer pods on bare metal, before PR #4237, as reported by <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237#issuecomment-5359543249" target="_blank" rel="noopener">@cwedgwood on the PR</a> (Aug 20, 2026). Not measured for this page.</p>
+      </div>
+      <div class="panel fd-card">
+        <div class="fd-row">
+          <span class="fd-lbl">Image pull over 60 s</span>
+          <div class="fd-track"><div class="fd-fill bad" style="width: 100%"></div></div>
+          <span class="fd-val bad"><b>93 of 93</b> failed</span>
+        </div>
+        <div class="fd-row">
+          <span class="fd-lbl">Shorter or cached pull</span>
+          <div class="fd-track"><div class="fd-fill" style="width: 0%"></div></div>
+          <span class="fd-val ok"><b>0 of 137</b> failed</span>
+        </div>
+      </div>
+      <div class="intro-grid three">
+        <div class="panel intro-card">
+          <h3>Why</h3>
+          <p>With the server sidecar, the importer waits at most 60 s for <code>/shared/ready</code>, and that wait includes pulling your image.</p>
+        </div>
+        <div class="panel intro-card">
+          <h3>Cost</h3>
+          <p>A spurious <code>ErrImportFailed</code> and about 1.5 to 2.5 minutes per DataVolume, until kubelet restarts the importer and the import succeeds.</p>
+        </div>
+        <div class="panel intro-card">
+          <h3>Fix</h3>
+          <p>kubelet pulls an image volume's image before any container starts, so nothing waits on the pull. PR #4237 closed issue #4253 and shipped in v1.67.0.</p>
+        </div>
+      </div>
+      <details class="panel fd-quote">
+        <summary>The comment, as posted</summary>
+        <blockquote>
+          <p>Coming from #4253, which reports the 60 second <code>Timeout waiting for file /shared/ready</code> failure. This PR removes that mechanism, so it would close that issue too if you want to reference it.</p>
+          <p>Some field data in case it is useful motivation: across 230 importer pods on bare metal, all 93 whose image pull took longer than 60 seconds failed their first attempt, and none of the 137 with a shorter or cached pull did. The imports succeeded once kubelet restarted the importer, so the current flow costs a spurious <code>ErrImportFailed</code> and roughly 1.5-2.5 minutes per DataVolume.</p>
+          <p>The ordering guarantee noted above, that kubelet pulls image volume images before starting any containers, is what removes the race.</p>
+        </blockquote>
+      </details>
+      <p class="intro-src">Sources: <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237#issuecomment-5359543249" target="_blank" rel="noopener">the comment</a> · <a href="https://github.com/kubevirt/containerized-data-importer/issues/4253" target="_blank" rel="noopener">issue #4253</a> (closed by #4237 on 2026-12-02) · <a href="https://github.com/kubevirt/containerized-data-importer/pull/4237" target="_blank" rel="noopener">PR #4237</a> (merged as <code>d333d8a</code>) · <a href="https://github.com/kubevirt/containerized-data-importer/pull/4378" target="_blank" rel="noopener">backport #4378</a> (in v1.67.0)</p>
+      <div class="back-row">
+        <button class="nav-btn" data-go="compare" type="button">← Side by side</button>
+        <button class="nav-btn" data-go="main/4" type="button">Where it fails: sidecar, step 4</button>
+        <button class="nav-btn primary" data-go="image/3" type="button">Where it's gone: image volume, step 3</button>
+      </div>
+    </section>
 
     <section id="view-surface" class="surface" aria-label="API surface" hidden>
       <div class="cmp-head">
@@ -935,7 +1000,7 @@ spec:
   </main>
 
   <footer class="foot">
-    <p>Follows kubevirt/containerized-data-importer at two refs. Pod pull is the same on both, and the page follows the branch for it. The server-sidecar flow follows main at <code>c1ec771</code> (2026-11-26); that path has shipped since v1.40.0. The image-volume flow follows the branch <code>refactor-dv-imagepull3</code> at <code>f3d1caf</code> (2026-12-01, nav1s/containerized-data-importer), which is not released yet. Main files: <code>pkg/controller/import-controller.go</code> (the importer pod, the scratch PVC), <code>pkg/importer/registry-datasource.go</code>, <code>registry-container.go</code> and <code>registry-extract.go</code> (the importer's registry source), <code>tools/cdi-env-extractor/main.go</code>, and on main <code>tools/cdi-containerimage-server/main.go</code> and <code>pkg/importer/http-datasource.go</code>. The ENV-to-label rule is in <code>doc/image-from-registry.md</code>. The Background tab also follows kubevirt/kubevirt at <code>de139ae</code> (2026-08-26, after v1.9.0-beta.0) for containerDisk, dataVolumeTemplates and <code>inferFromVolume</code>. The kubelet and CRI-O steps follow their documented behavior; their source was not read.</p>
+    <p>Follows kubevirt/containerized-data-importer at two refs. Pod pull and the image-volume flow follow PR #4237 as merged to main, <code>d333d8a</code> (2026-12-02), the same code as branch <code>refactor-dv-imagepull3</code> at <code>f3d1caf</code>; release v1.67.0 carries it through backport #4378. The server-sidecar flow follows main just before the merge, <code>c1ec771</code> (2026-11-26); that path shipped from v1.40.0 through v1.66. Pod pull is the same at both refs. Main files: <code>pkg/controller/import-controller.go</code> (the importer pod, the scratch PVC), <code>pkg/importer/registry-datasource.go</code>, <code>registry-container.go</code> and <code>registry-extract.go</code> (the importer's registry source), <code>tools/cdi-env-extractor/main.go</code>, and before #4237 <code>tools/cdi-containerimage-server/main.go</code> and <code>pkg/importer/http-datasource.go</code>. The ENV-to-label rule is in <code>doc/image-from-registry.md</code>. The Background tab also follows kubevirt/kubevirt at <code>de139ae</code> (2026-08-26, after v1.9.0-beta.0) for containerDisk, dataVolumeTemplates and <code>inferFromVolume</code>. The Field data tab quotes a comment on PR #4237; its numbers were not measured for this page. The kubelet and CRI-O steps follow their documented behavior; their source was not read.</p>
   </footer>
 </div>
 
@@ -956,8 +1021,8 @@ spec:
 
 <script>
 (() => {
-  // Two refs: code links resolve against the branch head; a "main:" prefix resolves against main.
-  const REPO = "https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/";
+  // Two refs: code links resolve against PR #4237 as merged (d333d8a, same tree as f3d1caf); a "main:" prefix resolves against main just before it.
+  const REPO = "https://github.com/kubevirt/containerized-data-importer/blob/d333d8aa1553154204e746ac1940a949233a3f5e/";
   const MAIN = "https://github.com/kubevirt/containerized-data-importer/blob/c1ec7717d6fbf88c8760289fb007ae555bd738d8/";
 
   // cu: you → cdi-deployment · ctrl: which control arrow of cdi-deployment is lit · pod: the importer pod's phase
@@ -966,7 +1031,7 @@ spec:
   // io: where the disk bytes go · sh: file arrows in /shared · wait: the importer polls /shared/ready · sw: the named transition
   const BASE = { cu: "0", ctrl: "none", pod: "none", kl: "0", init: "none", imp: "none", uc: "none", ucx: "server", iv: "off", pull: "none", scr: "off", io: "none", sh: "none", wait: "0", sw: "none" };
   const PODBADGE = { none: "NOT CREATED", pending: "PENDING", init: "INIT", running: "RUNNING", done: "SUCCEEDED", deleted: "DELETED" };
-  const IV = { off: "not used on main", podpull: "not in pod pull", ghost: "not mounted yet", mounted: "image-volume, ro", reading: "image-volume, ro", gone: "gone with the pod" };
+  const IV = { off: "not used here", podpull: "not in pod pull", ghost: "not mounted yet", mounted: "image-volume, ro", reading: "image-volume, ro", gone: "gone with the pod" };
   const UCX = { server: ["CONTAINER", "server", "label-demo image"], envx: ["INIT CONTAINER", "env-extractor", "label-demo image"], pod: ["NOT IN POD PULL", "not used", "the image never runs"] };
   const SCR = { off: "node pull needs none", ghost: "created with the pod", empty: "empty, at /scratch", busy: "layers extracting", full: "holds the disk file", gone: "deleted with the pod" };
   const TEXT = {
@@ -1071,7 +1136,7 @@ spec:
       ]
     },
     main: {
-      label: "Server sidecar", sub: "main",
+      label: "Server sidecar", sub: "up to v1.66",
       steps: [
         DV_STEP("main:pkg/controller/common/util.go:1953-1958", {}),
         {
@@ -1096,7 +1161,7 @@ spec:
           short: "Pull", w: 3, time: ["image size ÷ registry speed, while the importer's 60 s clock runs", "ext", "pull"],
           title: "Pull the image while the importer waits",
           body: "kubelet starts `importer`, which polls for `/shared/ready`. Then CRI-O pulls `label-demo` for the `server` container.",
-          note: "After 60 s without `/shared/ready` the importer exits 1 and the pod restarts it (`OnFailure`). kubelet starts containers in order, so the pull counts against those 60 s.",
+          note: "After 60 s without `/shared/ready` the importer exits 1 and the pod restarts it (`OnFailure`). kubelet starts containers in order, so the pull counts against those 60 s. On 230 pods, all 93 pulls over 60 s failed once (Field data tab).",
           code: ["main:cmd/cdi-importer/importer.go:48-65"],
           s: { pod: "pending", kl: "pull", init: "done", imp: "wait", uc: "wait", pull: "busy", wait: "1" },
           text: { "t-shared": "server" },
@@ -1134,7 +1199,7 @@ spec:
       ]
     },
     image: {
-      label: "Image volume", sub: "this branch", tone: "accent",
+      label: "Image volume", sub: "v1.67+", tone: "accent",
       steps: [
         DV_STEP("pkg/controller/common/util.go:1953-1958", { iv: "ghost", ucx: "envx" }),
         {
@@ -1207,6 +1272,7 @@ spec:
   const MODE = "presentation";
   const INTRO = "Background"; // asked for on this presentation page: containerDisk, CDI, DataVolumes and KubeVirt
   const COMPARE = "Side by side";
+  const FIELD = "Field data"; // static tab: field data from a comment on PR #4237
 
   // Detailed mode: what changes in the API at each step, the API surface view, and the YAML drawer.
   const DV1 = [["DV", "spec.source.registry.pullMethod", "node", "api-dv-pullmethod"],
@@ -1292,20 +1358,20 @@ spec:
   const SURFACE = {
     label: "API surface",
     title: "What a registry import touches, object by object",
-    lede: "What you can see with `kubectl get -o yaml` and in the importer pod while it runs. The step buttons jump to where each entry first appears. Pod pull is the same on both refs; node-pull entries follow the branch unless they say main.",
-    foot: "Names follow kubevirt/containerized-data-importer at `f3d1caf` (branch `refactor-dv-imagepull3`) and `c1ec771` (main): `pkg/controller/import-controller.go`, `pkg/controller/util.go`, `pkg/importer/registry-datasource.go`, `pkg/importer/registry-container.go`, `pkg/apiserver/webhooks/util.go`, `pkg/operator/controller/scc.go`, `pkg/controller/dataimportcron-controller.go`, `tools/cdi-env-extractor/main.go`.",
+    lede: "What you can see with `kubectl get -o yaml` and in the importer pod while it runs. The step buttons jump to where each entry first appears. Pod pull is the same on both refs; node-pull entries follow v1.67 (PR #4237) unless they say v1.66.",
+    foot: "Names follow kubevirt/containerized-data-importer at `d333d8a` (PR #4237, in v1.67.0) and `c1ec771` (main just before it): `pkg/controller/import-controller.go`, `pkg/controller/util.go`, `pkg/importer/registry-datasource.go`, `pkg/importer/registry-container.go`, `pkg/apiserver/webhooks/util.go`, `pkg/operator/controller/scc.go`, `pkg/controller/dataimportcron-controller.go`, `tools/cdi-env-extractor/main.go`.",
     cards: [
       { title: "DataVolume", kind: "cdi.kubevirt.io/v1beta1", entries: [
-        { id: "api-dv-pullmethod", name: "`spec.source.registry.pullMethod`", text: "`pod`, the default when the field is left out: the importer downloads the image into scratch space. `node`: the node's container runtime pulls it. The branch does not change the field.", go: "pod/1" },
+        { id: "api-dv-pullmethod", name: "`spec.source.registry.pullMethod`", text: "`pod`, the default when the field is left out: the importer downloads the image into scratch space. `node`: the node's container runtime pulls it. PR #4237 does not change the field.", go: "pod/1" },
         { id: "api-dv-auth", name: "`spec.source.registry.secretRef`, `certConfigMap`", text: "Pod pull logs in to the registry with them. Node pull pulls as the node, with the runtime's credentials and CDI's own image pull secrets.", go: "pod/4" },
         { id: "api-dv-only", name: "`spec.source.registry.imageStream`, `layer`", text: "The webhook accepts `imageStream` only with node pull, and `layer`, one layer of an OCI artifact, only with pod pull." },
         { id: "api-dv-phase", name: "`status.phase`", text: "Follows the importer pod through the PVC prime's annotations: a Pending pod is `ImportScheduled`, a Running one `ImportInProgress`.", go: "pod/1" },
         { label: "phases", chain: [["ImportScheduled", "held"], ["ImportInProgress", "accent"], ["Succeeded", "ok"]] },
-        { id: "api-dv-running", name: "condition `Running`, reason `ImagePullFailed`", text: "Message `failed to pull image: …`. Pod pull reports its own download error. Node pull reads container statuses, and on the branch init container statuses too, because `env-extractor` is the first container that needs the image.", go: "pod/4" }
+        { id: "api-dv-running", name: "condition `Running`, reason `ImagePullFailed`", text: "Message `failed to pull image: …`. Pod pull reports its own download error. Node pull reads container statuses, and from v1.67 init container statuses too, because `env-extractor` is the first container that needs the image.", go: "pod/4" }
       ] },
       { title: "PersistentVolumeClaim prime-<uid>", kind: "v1 · the import populator's PVC prime", entries: [
         { id: "api-pvc-method", name: "annotation `cdi.kubevirt.io/storage.import.registryImportMethod`", text: "Copied from `pullMethod` when it is set. With `node` and source `registry`, the import controller builds the node-pull pod; without it, the pod-pull one.", go: "pod/1" },
-        { id: "api-pvc-source", name: "annotations `cdi.kubevirt.io/storage.import.source`, `…/storage.import.endpoint`", text: "`registry` and `docker://registry:5000/label-demo` in every flow. On main, node pull's pod env said `http` anyway.", go: "pod/1" },
+        { id: "api-pvc-source", name: "annotations `cdi.kubevirt.io/storage.import.source`, `…/storage.import.endpoint`", text: "`registry` and `docker://registry:5000/label-demo` in every flow. Up to v1.66, node pull's pod env said `http` anyway.", go: "pod/1" },
         { id: "api-pvc-phase", name: "annotation `cdi.kubevirt.io/storage.pod.phase`", text: "The importer pod's phase, copied on each reconcile, every 2 s while the import runs.", go: "pod/2" },
         { id: "api-pvc-bound", name: "annotations `cdi.kubevirt.io/storage.condition.bound`, `.message`, `.reason`", text: "Pod pull only: `false`, `Creating scratch space`, `CreatingScratchSpace` while the scratch PVC is created, removed once it is bound.", go: "pod/2" },
         { id: "api-pvc-labels", name: "labels `instancetype.kubevirt.io/default-instancetype`, `…/default-preference`", text: "From the image's `INSTANCETYPE_KUBEVIRT_IO_*` ENV, through the termination message. The populator copies labels named `*.kubevirt.io/…` on to the DataVolume's PVC.", go: "pod/7" },
@@ -1315,29 +1381,29 @@ spec:
       ] },
       { title: "Pod importer-prime-<uid>", kind: "v1 · per pull method", entries: [
         { id: "api-pod-scratch", name: "volume `cdi-scratch-vol` (pod pull)", text: "Claims `prime-<uid>-scratch`, mounted at `/scratch` in `importer`. Node pull has none.", go: "pod/2" },
-        { id: "api-pod-envx", name: "init containers `init`, `env-extractor` (branch)", text: "`init` copies `cdi-env-extractor` from the CDI importer image to `/shared`. `env-extractor` runs it inside the DataVolume's image: `/shared/env-extractor -env-file /shared/env`.", go: "image/2" },
-        { id: "api-pod-iv", name: "volume `image-volume` (branch)", text: "`image: {reference: registry:5000/label-demo, pullPolicy}`, with CDI's own pull policy, mounted at `/image` in `importer`. Kubernetes mounts image volumes read-only.", go: "image/2" },
-        { id: "api-pod-env", name: "env `IMPORTER_IMAGE_ROOT_DIR=/image`, `IMPORTER_ENV_FILE=/shared/env` (branch)", text: "New. The importer's registry source reads them with `IMPORTER_PULL_METHOD=node`.", go: "image/2" },
-        { id: "api-pod-source", name: "env `IMPORTER_SOURCE`, `IMPORTER_ENDPOINT`", text: "`registry` and the `docker://` URL in pod pull and on the branch. Main's node pull rewrote them to `http` and `http://localhost:8100/disk.img`.", go: "pod/2" },
-        { id: "api-pod-termmsg", name: "termination message `labels`", text: "The same JSON in every flow, built from the image config's `Env` (pod pull), `GET /info` (main) or `/shared/env` (branch).", go: "pod/6" },
-        { sub: "Node pull on main only, removed by the branch" },
+        { id: "api-pod-envx", name: "init containers `init`, `env-extractor` (v1.67+)", text: "`init` copies `cdi-env-extractor` from the CDI importer image to `/shared`. `env-extractor` runs it inside the DataVolume's image: `/shared/env-extractor -env-file /shared/env`.", go: "image/2" },
+        { id: "api-pod-iv", name: "volume `image-volume` (v1.67+)", text: "`image: {reference: registry:5000/label-demo, pullPolicy}`, with CDI's own pull policy, mounted at `/image` in `importer`. Kubernetes mounts image volumes read-only.", go: "image/2" },
+        { id: "api-pod-env", name: "env `IMPORTER_IMAGE_ROOT_DIR=/image`, `IMPORTER_ENV_FILE=/shared/env` (v1.67+)", text: "New. The importer's registry source reads them with `IMPORTER_PULL_METHOD=node`.", go: "image/2" },
+        { id: "api-pod-source", name: "env `IMPORTER_SOURCE`, `IMPORTER_ENDPOINT`", text: "`registry` and the `docker://` URL in pod pull and from v1.67. Node pull up to v1.66 rewrote them to `http` and `http://localhost:8100/disk.img`.", go: "pod/2" },
+        { id: "api-pod-termmsg", name: "termination message `labels`", text: "The same JSON in every flow, built from the image config's `Env` (pod pull), `GET /info` (up to v1.66) or `/shared/env` (v1.67+).", go: "pod/6" },
+        { sub: "Node pull up to v1.66 only, removed by PR #4237" },
         { id: "api-pod-server", name: "container `server`", text: "Ran `/shared/server -p 8100 -image-dir /disk` from the DataVolume's image for the whole import.", go: "main/2" },
         { id: "api-pod-ready", name: "env `IMPORTER_READY_FILE`, `IMPORTER_DONE_FILE`", text: "`/shared/ready` and `/shared/done`: the importer waited up to 60 s for the first and created the second to stop the server.", go: "main/2" }
       ] },
       { title: "Files and binaries", kind: "/scratch · /shared (emptyDir) · /usr/bin of the CDI importer image", entries: [
         { id: "api-file-scratch", name: "`/scratch/disk/<file>` (pod pull)", text: "The first file under `disk/` in the image's layers, written while the layer streams in. Layers after it are not downloaded.", go: "pod/4" },
-        { id: "api-file-envx", name: "`/usr/bin/cdi-env-extractor` (branch)", text: "New, 30 lines: writes `os.Environ()` to a file. Built static (pure Go) so it runs in images without libc. Replaces `cdi-containerimage-server`.", go: "image/4" },
-        { id: "api-file-env", name: "`/shared/env` (branch)", text: "One `KEY=value` per line: the image's `ENV` plus what Kubernetes adds. Only names containing `KUBEVIRT_IO_` become labels.", go: "image/5" },
-        { id: "api-file-old", name: "`/shared/server`, `/shared/ready`, `/shared/done` (main)", text: "The server binary, the disk file's name once the server listens, and the importer's signal to stop.", go: "main/3" }
+        { id: "api-file-envx", name: "`/usr/bin/cdi-env-extractor` (v1.67+)", text: "New, 30 lines: writes `os.Environ()` to a file. Built static (pure Go) so it runs in images without libc. Replaces `cdi-containerimage-server`.", go: "image/4" },
+        { id: "api-file-env", name: "`/shared/env` (v1.67+)", text: "One `KEY=value` per line: the image's `ENV` plus what Kubernetes adds. Only names containing `KUBEVIRT_IO_` become labels.", go: "image/5" },
+        { id: "api-file-old", name: "`/shared/server`, `/shared/ready`, `/shared/done` (up to v1.66)", text: "The server binary, the disk file's name once the server listens, and the importer's signal to stop.", go: "main/3" }
       ] },
-      { title: "What node pull on the branch needs from the cluster", kind: "Kubernetes · OpenShift · DataImportCron", wide: true, entries: [
-        { id: "api-k8s-iv", name: "Kubernetes image volumes (the `ImageVolume` feature)", text: "The importer pod uses the `image` volume source, so the API server, the kubelet and the container runtime must support it. At `f3d1caf` CDI neither checks for it nor falls back to the sidecar. Pod pull doesn't need it.", go: "image/2" },
+      { title: "What node pull from v1.67 needs from the cluster", kind: "Kubernetes · OpenShift · DataImportCron", wide: true, entries: [
+        { id: "api-k8s-iv", name: "Kubernetes image volumes (the `ImageVolume` feature)", text: "The importer pod uses the `image` volume source, so the API server, the kubelet and the container runtime must support it. At `d333d8a` CDI neither checks for it nor falls back to the sidecar. Pod pull doesn't need it.", go: "image/2" },
         { id: "api-scc", name: "SCC `containerized-data-importer`: `volumes` adds `image`", text: "On OpenShift. Without it this SCC would not admit the importer pod.", go: "image/2" },
         { id: "api-dic", name: "DataImportCron digest pod", text: "The pod that makes the node pull a cron's image now runs `/shared/env-extractor -h` in it, instead of `/shared/server -h`." }
       ] },
       { title: "What fails, and what the user sees", kind: "the DataVolume's Running condition, from the importer's termination message", wide: true, entries: [
-        { id: "api-err-bootc", name: "bootc image", text: "Pod pull: the importer reads the image's labels (`containers.bootc=1`, `ostree.bootable=1`) and fails with `bootc image detected: …`. Branch node pull: it finds `/image/sysroot` or `/image/ostree` and fails with the same message, which names the labels. Main node pull: the server exits before `/shared/ready`, and the user sees `Timeout waiting for file /shared/ready` after 60 s.", go: "pod/4" },
-        { id: "api-err-file", name: "the files under `/disk`", text: "Pod pull takes the first file it meets under `disk/`. Branch node pull needs exactly one and fails with `image directory contains more than one file`, or `… directory is empty`. Main node pull: the server exits with `Invalid container image`, and the user again sees the 60 s timeout.", go: "image/6" }
+        { id: "api-err-bootc", name: "bootc image", text: "Pod pull: the importer reads the image's labels (`containers.bootc=1`, `ostree.bootable=1`) and fails with `bootc image detected: …`. Node pull from v1.67: it finds `/image/sysroot` or `/image/ostree` and fails with the same message, which names the labels. Node pull up to v1.66: the server exits before `/shared/ready`, and the user sees `Timeout waiting for file /shared/ready` after 60 s.", go: "pod/4" },
+        { id: "api-err-file", name: "the files under `/disk`", text: "Pod pull takes the first file it meets under `disk/`. Node pull from v1.67 needs exactly one and fails with `image directory contains more than one file`, or `… directory is empty`. Node pull up to v1.66: the server exits with `Invalid container image`, and the user again sees the 60 s timeout.", go: "image/6" }
       ] }
     ],
     back: [["compare/1", "← Side by side"], ["pod/1", "Pod pull flow"], ["main/1", "Server sidecar flow"], ["image/1", "Image volume flow"]]
@@ -1493,8 +1559,8 @@ spec:
       : ["none", ""]]
   ];
 
-  const VIEWS = [...(INTRO ? ["intro"] : []), ...Object.keys(FLOWS), ...(COMPARE ? ["compare"] : []), ...(SURFACE ? ["surface"] : [])];
-  const STATIC = { ...(INTRO && { intro: INTRO }), ...(COMPARE && { compare: COMPARE }), ...(SURFACE && { surface: SURFACE.label }) };
+  const VIEWS = [...(INTRO ? ["intro"] : []), ...Object.keys(FLOWS), ...(COMPARE ? ["compare"] : []), ...(FIELD ? ["field"] : []), ...(SURFACE ? ["surface"] : [])];
+  const STATIC = { ...(INTRO && { intro: INTRO }), ...(COMPARE && { compare: COMPARE }), ...(FIELD && { field: FIELD }), ...(SURFACE && { surface: SURFACE.label }) };
   document.querySelector(".page").dataset.mode = MODE;
   const $ = (id) => document.getElementById(id);
   if (!INTRO) { const el = $("view-intro"); if (el) el.remove(); }
@@ -1514,7 +1580,7 @@ spec:
   const codeLink = (ref) => {
     if (ref.includes("://")) return `<a href="${escapeHTML(ref)}" target="_blank" rel="noopener">${escapeHTML(ref.split("/").pop())}</a>`;
     let base = REPO, tagged = "";
-    if (ref.startsWith("main:")) { base = MAIN; ref = ref.slice(5); tagged = " (main)"; }
+    if (ref.startsWith("main:")) { base = MAIN; ref = ref.slice(5); tagged = " (before #4237)"; }
     const [path, lines] = ref.split(":");
     const href = base + path + (lines ? "#L" + lines.replace("-", "-L") : "");
     return `<a href="${escapeHTML(href)}" target="_blank" rel="noopener">${escapeHTML(path.split("/").pop() + (lines ? ":" + lines : "") + tagged)}</a>`;
@@ -2108,7 +2174,7 @@ spec:
   prevBtn.addEventListener("click", prev);
   document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
     const [v, at] = b.dataset.go.split("/");
-    go(v, at === "last" ? -1 : 0);
+    go(v, at === "last" ? -1 : at ? Number(at) - 1 : 0);
   }));
 
   // Dark mode: off by default, the viewer's choice kept per browser. It never follows the system or the host theme.
