@@ -502,9 +502,12 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
 .scene .ctrl-label.halo2 { paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; stroke-linejoin: round; }
 .scene .scr-empty { fill: none; stroke: var(--line-2); stroke-width: 1.2; stroke-dasharray: 4 4; }
 .tl-seg.outline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tc); }
-.intro-card p.intro-src { font-size: 13px; color: var(--muted); max-width: none; }
-.intro-card.wide .intro-table th { width: 16%; }
+.intro .intro-src { margin: 0; font-size: 13px; color: var(--muted); }
 .intro-chain .r { white-space: nowrap; }
+.intro-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.page[data-mode="presentation"] .intro-card p:not(.takeaway) { font-size: 18px; line-height: 1.5; }
+.page[data-mode="presentation"] .intro-card h3 { font-size: 22px; }
+@media (max-width: 920px) { .intro-grid.three { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -540,51 +543,29 @@ body.drawer-open .page { padding-bottom: var(--drawer-h, var(--drawer-default));
   <main>
     <section id="view-intro" class="compare intro" aria-label="Background" hidden>
       <div class="cmp-head">
-        <h2>Background: containerDisks, CDI and DataVolumes</h2>
-        <p>What the image on this page is, what copies it into storage, and how the result reaches a KubeVirt VM. Read this first if KubeVirt storage is new to you.</p>
+        <h2>Background: containerDisk, CDI and DataVolume</h2>
       </div>
-      <div class="intro-grid">
+      <div class="intro-grid three">
         <div class="panel intro-card">
-          <h3>containerDisk: a VM disk shipped as a container image</h3>
-          <p>A VM boots from a disk image, and clusters already have registries and tooling for shipping container images. A containerDisk reuses them: it is an ordinary image whose only content is one disk file, qcow2 or raw, under <code>/disk/</code>. KubeVirt's doc builds one with <code>FROM scratch</code> and <code>ADD --chown=107:107 fedora25.qcow2 /disk/</code>. This page's <code>label-demo</code> is one too: <code>FROM quay.io/kubevirt/fedora-cloud-registry-disk-demo</code>, plus two ENV lines.</p>
-          <p>KubeVirt can boot a VM straight from it, as a <code>containerDisk</code> volume. The node pulls the image, and the VM writes into a qcow2 overlay in an emptyDir of its virt-launcher pod, so the changes are gone when that pod is. Without KubeVirt's <code>ImageVolume</code> feature gate (beta since v1.7.0), each containerDisk runs as an extra container that holds KubeVirt's small <code>container-disk</code> binary. With the gate, the image is mounted as an image volume instead: the same change this branch makes in CDI.</p>
-          <p class="intro-src">Read in: <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/docs/container-register-disks.md" target="_blank" rel="noopener">container-register-disks.md</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/container-disk/container-disk.go#L172-L205" target="_blank" rel="noopener">container-disk.go:172-205</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/ephemeral-disk/ephemeral-disk.go#L143-L155" target="_blank" rel="noopener">ephemeral-disk.go:143-155</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/virt-config/featuregate/active.go#L68-L74" target="_blank" rel="noopener">active.go:68-74</a></p>
+          <h3>containerDisk</h3>
+          <p>A VM disk shipped as a container image: one qcow2 or raw file under <code>/disk/</code>. KubeVirt can boot it directly, but the VM's changes are lost when it stops.</p>
         </div>
         <div class="panel intro-card">
-          <h3>CDI: puts disk images into PVCs</h3>
-          <p>A VM whose changes must survive needs its disk on a PVC, and something has to fill that PVC before the VM starts. The Containerized Data Importer (CDI) is the KubeVirt project's add-on for that job. The data can come from a URL, a container registry, another PVC, an upload, oVirt or VMware, or start as a blank disk.</p>
-          <p>For each import, CDI's controller in <code>cdi-deployment</code> starts a short-lived importer pod (on this page <code>importer-prime-&lt;uid&gt;</code>). The pod reads the image, converts qcow2 to raw and grows the disk to fill the PVC. A registry source has to hold a containerDisk, the same image KubeVirt can boot directly.</p>
-          <p class="intro-src">Read in: <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/README.md" target="_blank" rel="noopener">README.md</a> · <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/doc/image-from-registry.md" target="_blank" rel="noopener">image-from-registry.md</a></p>
+          <h3>CDI</h3>
+          <p>A KubeVirt-project add-on that fills PVCs with disk images, from a URL, a registry, another PVC or an upload. Each import runs a short-lived importer pod.</p>
+        </div>
+        <div class="panel intro-card">
+          <h3>DataVolume</h3>
+          <p>CDI's resource: the PVC you want, plus where its data comes from. CDI creates that PVC, fills it, and reports progress in <code>status.phase</code>.</p>
         </div>
       </div>
       <div class="panel intro-card wide">
-        <h3>DataVolume: a PVC together with where its data comes from</h3>
-        <p class="takeaway">You create a DataVolume; CDI creates the PVC of the same name, fills it, and reports how far it got.</p>
-        <div class="chain intro-chain"><span class="lbl">on this page</span><span class="r">DataVolume registry-image-datavolume</span><span class="arr">→</span><span class="r">importer pod</span><span class="arr">→</span><span class="r ok">PVC registry-image-datavolume</span><span class="arr">→</span><span class="r accent">a VM's disk</span></div>
-        <p><code>DataVolume</code> (<code>cdi.kubevirt.io/v1beta1</code>) is CDI's own resource. It holds the storage you want and a source, here <code>registry.url: docker://registry:5000/label-demo</code>. Its <code>status.phase</code> goes from <code>ImportScheduled</code> to <code>ImportInProgress</code> to <code>Succeeded</code>. CDI fills the PVC through a volume populator: the importer writes to a second PVC, the PVC prime, and at the end its volume moves to your PVC. The flows show that part, three ways.</p>
+        <h3>How they reach KubeVirt</h3>
+        <div class="chain intro-chain"><span class="r">containerDisk image</span><span class="arr">→</span><span class="r">DataVolume</span><span class="arr">→</span><span class="r">CDI importer pod</span><span class="arr">→</span><span class="r ok">PVC</span><span class="arr">→</span><span class="r accent">VM disk</span></div>
+        <p>A VM lists its DataVolumes in <code>dataVolumeTemplates</code>; KubeVirt creates them and boots from their PVCs once CDI has filled them. The image's <code>*_KUBEVIRT_IO_*</code> ENV lines become PVC labels that can pick the VM's instancetype.</p>
+        <p class="takeaway">A containerDisk boots as it is and forgets; a DataVolume has CDI copy it into a PVC that keeps the changes.</p>
       </div>
-      <div class="panel intro-card wide">
-        <h3>How CDI and DataVolumes connect to KubeVirt</h3>
-        <p>They are separate installs: KubeVirt runs VMs, CDI fills volumes, and KubeVirt talks to CDI only through CDI's API objects. When virt-controller finds no CDI, it turns its DataVolume support off, and containerDisk VMs still run.</p>
-        <dl class="api-list">
-          <dt>VM spec.dataVolumeTemplates</dt><dd>virt-controller creates each DataVolume with the VM as its owner, so it is deleted with the VM. The VM starts only once every DataVolume has succeeded or is waiting for its first consumer. An error on a DataVolume shows as the VM status <code>DataVolumeError</code>.</dd>
-          <dt>volumes[].dataVolume.name</dt><dd>One name for both the DataVolume and its PVC. The VM's disk is that PVC.</dd>
-          <dt>Labels from the image</dt><dd>The two ENV lines become <code>instancetype.kubevirt.io/default-instancetype</code> and <code>default-preference</code>. CDI sets them on the PVC, copies them onto the DataVolume, and onto any DataSource that points at the PVC. KubeVirt reads them from any of the three when a VM sets <code>instancetype.inferFromVolume</code>. It cannot read them through a <code>dataVolumeTemplates</code> entry with a registry source: there it only looks at the template's spec.</dd>
-          <dt>Golden images</dt><dd>A <code>DataImportCron</code> re-imports a registry image on a cron schedule and keeps a <code>DataSource</code> pointed at the newest PVC. VMs then copy their disk from it with <code>sourceRef: {kind: DataSource}</code>.</dd>
-        </dl>
-        <p class="intro-src">Read in KubeVirt at <code>de139ae</code>: <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/virt-controller/watch/application.go#L423-L437" target="_blank" rel="noopener">application.go:423-437</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/virt-controller/watch/vm/vm.go#L512-L573" target="_blank" rel="noopener">vm.go:512-573</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/virt-controller/watch/vm/vm.go#L3292-L3302" target="_blank" rel="noopener">vm.go:3292-3302</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/instancetype/infer/volume.go#L135-L179" target="_blank" rel="noopener">infer/volume.go:135-179</a>. In CDI: <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/pkg/controller/populators/populator-base.go#L300" target="_blank" rel="noopener">populator-base.go:300</a> · <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/pkg/controller/datavolume/util.go#L620-L633" target="_blank" rel="noopener">datavolume/util.go:620-633</a> · <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/pkg/controller/datasource-controller.go#L154-L156" target="_blank" rel="noopener">datasource-controller.go:154-156</a></p>
-      </div>
-      <div class="panel intro-card wide">
-        <h3>Words on this page</h3>
-        <div class="table-wrap"><table class="cmp-table intro-table"><tbody>
-          <tr><th scope="row">pod pull</th><td>The default (<code>pullMethod</code> unset or <code>pod</code>): the importer downloads the image itself, into a scratch PVC.</td></tr>
-          <tr><th scope="row">node pull</th><td><code>pullMethod: node</code>: the node's container runtime pulls the image, as for any pod.</td></tr>
-          <tr><th scope="row">PVC prime</th><td><code>prime-&lt;uid&gt;</code>, the PVC the importer writes to. Its volume moves to your PVC at the end.</td></tr>
-          <tr><th scope="row">scratch PVC</th><td><code>prime-&lt;uid&gt;-scratch</code>, room for pod pull's download, deleted with the pod.</td></tr>
-          <tr><th scope="row">server sidecar</th><td>Node pull on main: CDI's server binary runs inside your image's container and serves the disk over HTTP.</td></tr>
-          <tr><th scope="row">image volume</th><td>A Kubernetes volume that mounts an image's files read-only into a pod. Node pull on this branch uses one.</td></tr>
-        </tbody></table></div>
-      </div>
+      <p class="intro-src">Sources: KubeVirt <code>de139ae</code> <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/docs/container-register-disks.md" target="_blank" rel="noopener">container-register-disks.md</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/ephemeral-disk/ephemeral-disk.go#L143-L155" target="_blank" rel="noopener">ephemeral-disk.go:143-155</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/virt-controller/watch/vm/vm.go#L512-L573" target="_blank" rel="noopener">vm.go:512-573</a> · <a href="https://github.com/kubevirt/kubevirt/blob/de139aee8e85066225ff5c69c621c5fa5221f90f/pkg/instancetype/infer/volume.go#L135-L179" target="_blank" rel="noopener">infer/volume.go:135-179</a>; CDI <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/README.md" target="_blank" rel="noopener">README.md</a> · <a href="https://github.com/nav1s/containerized-data-importer/blob/f3d1caf2e1a1804f86047d4ff5b3174fd8300340/pkg/controller/datavolume/util.go#L620-L633" target="_blank" rel="noopener">datavolume/util.go:620-633</a></p>
       <div class="back-row">
         <button class="nav-btn primary" data-go="pod" type="button">Start the walkthrough →</button>
         <button class="nav-btn" data-go="compare" type="button">Jump to Side by side</button>
