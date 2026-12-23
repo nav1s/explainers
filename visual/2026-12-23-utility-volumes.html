@@ -1,0 +1,2047 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden] { display: none !important; }</style>
+<title>KubeVirt Utility Volumes</title>
+<meta name="description" content="An interactive walkthrough of VEP 90, with the pod mount lifecycle and both migration outcomes.">
+<style>
+/* Layout: a schematic sheet (the stage) beside a narration column, with the step rail and timeline lanes under it; a side-by-side view carries the comparison.
+   Look: plain, styles/plain.md. White paper, system fonts, slate for emphasis and never for "bad", orange for danger, deep slate for strong blocks,
+   teal for tips, soft corners. Opens light; the dark set below is switched by the Dark switch. Each tone comes as a wash, a stroke and a text color. --style redhat swaps both token blocks, the font links and the rx values. */
+:root {
+  --paper: #FFFFFF; --sheet: #F8FAFC; --card: #FFFFFF; --pod: #F1F5F9; --band: #F1F5F9;
+  --ink: #0F172A; --ink-2: #475569; --muted: #64748B; --line: #E2E8F0; --line-2: #94A3B8; --grid: #EDF2F7;
+  --brand: #334155; --brand-ink: #334155; --on-brand: #FFFFFF;
+  --strong: #0F172A; --on-strong: #FFFFFF;
+  --link: #0B57D0; --tip: #2A6F6F; --tip-wash: #E3F2F2;
+  --accent: #2A6F6F; --accent-ink: #134E4E; --accent-wash: #E3F2F2;
+  --data: #D23A2E; --data-ink: #9A2A21; --data-wash: #FBE4E2;
+  --ice: #0066CC; --ice-ink: #003366; --ice-wash: #E0F0FF;
+  --ext: #5E40BE; --ext-ink: #3D2785; --ext-wash: #ECE6FF;
+  --held: #707070; --held-ink: #383838; --pause-wash: #F2F2F2;
+  --ok: #3D7317; --ok-ink: #204D00; --ok-wash: #E9F7DF;
+  --bug: #B1380B; --bug-ink: #731F00; --bug-wash: #FFE3D9;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 6px;
+  color-scheme: light;
+}
+/* the dark set of the same style: off by default, switched by the Dark switch (key D), kept per browser. It never follows the system or the host theme. */
+:root[data-dark] {
+  --paper: #0B1220; --sheet: #0F172A; --card: #162033; --pod: #1E293B; --band: #131C2E;
+  --ink: #F1F5F9; --ink-2: #CBD5E1; --muted: #94A3B8; --line: #2A3648; --line-2: #64748B; --grid: #172236;
+  --brand: #CBD5E1; --brand-ink: #CBD5E1; --on-brand: #0F172A;
+  --strong: #E2E8F0; --on-strong: #0F172A;
+  --link: #8AB4F8; --tip: #7FD1D1; --tip-wash: #12302F;
+  --accent: #4FB3B3; --accent-ink: #A8E3E3; --accent-wash: #12302F;
+  --data: #F0655A; --data-ink: #FFB3AB; --data-wash: #3A1714;
+  --ice: #4C9AFF; --ice-ink: #B9DCFF; --ice-wash: #0E2A4A;
+  --ext: #9F87F5; --ext-ink: #D5C9FF; --ext-wash: #261B4D;
+  --held: #9AA0A6; --held-ink: #D4D4D4; --pause-wash: #26282C;
+  --ok: #7CC04A; --ok-ink: #C6EBA5; --ok-wash: #1B3310;
+  --bug: #F08A5D; --bug-ink: #FFC7AD; --bug-wash: #3F1B0C;
+  color-scheme: dark;
+}
+/* tones: one vocabulary for facts, timeline segments, chart segments, legend swatches and chips */
+.ok, [data-tone="ok"] { --tw: var(--ok-wash); --tc: var(--ok); --tt: var(--ok-ink); }
+.ice, [data-tone="ice"] { --tw: var(--ice-wash); --tc: var(--ice); --tt: var(--ice-ink); --tb: 1.5px; }
+.held, [data-tone="held"] { --tw: var(--pause-wash); --tc: var(--held); --tt: var(--held-ink); --tb: 1.5px; }
+.accent, [data-tone="accent"], [data-tone="fix"], [data-tag="fix"] { --tw: var(--accent-wash); --tc: var(--accent); --tt: var(--accent-ink); }
+.data, [data-tone="data"] { --tw: var(--data-wash); --tc: var(--data); --tt: var(--data-ink); }
+.ext, [data-tone="ext"] { --tw: var(--ext-wash); --tc: var(--ext); --tt: var(--ext-ink); }
+.bug, [data-tone="bug"], [data-tag="bug"] { --tw: var(--bug-wash); --tc: var(--bug); --tt: var(--bug-ink); --tb: 1.5px; }
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 15px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
+code { font-family: var(--font-mono); font-size: .88em; background: color-mix(in srgb, var(--ink) 7%, transparent); border-radius: var(--radius); padding: .05em .35em; white-space: nowrap; }
+.page {
+  max-width: 1400px; margin-inline: auto; display: grid; gap: 22px;
+  padding-block: 22px 44px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* header: a red section marker on a thin red rule from the top edge, then the title at regular weight */
+.top { position: relative; display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-end; justify-content: space-between; }
+.title-block { min-width: 0; max-width: 70ch; }
+.eyebrow { position: relative; margin: 0 0 18px; padding-left: 16px; font: 500 13px/1.3 var(--font-body); color: var(--brand-ink); }
+.eyebrow::before { content: ""; position: absolute; left: 0; top: -22px; bottom: 0; width: 1.5px; background: var(--brand); }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 2vw + 16px, 46px); line-height: 1.08; letter-spacing: -.005em; text-wrap: balance; }
+.lede { margin: 12px 0 0; color: var(--ink-2); font-size: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 0 2px; border-bottom: 1px solid var(--line); }
+.tab { appearance: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: transparent; color: var(--ink-2); font: 500 15px/1 var(--font-body); padding: 12px 14px 10px; cursor: pointer; display: inline-flex; align-items: baseline; gap: 7px; }
+.tab small { font: 500 11px/1 var(--font-mono); color: var(--muted); }
+.tab:hover { color: var(--ink); border-bottom-color: var(--line-2); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
+.tab[aria-selected="true"] small { color: var(--brand-ink); }
+button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ghost-btn { appearance: none; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: 500 14px/1 var(--font-body); padding: 11px 16px; border-radius: var(--radius); cursor: pointer; }
+.ghost-btn:hover, .ghost-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* the Dark switch: a round on/off switch at the top right of the page, above Present; off by default. Its right offset keeps it on screen when the page is wider than the window */
+.dark-switch { position: absolute; top: -8px; right: max(0px, 100% - 100vw + 32px); display: inline-flex; align-items: center; gap: 8px; appearance: none; border: 0; background: transparent; color: var(--ink-2); font: 500 13px/1 var(--font-body); padding: 6px 0; cursor: pointer; }
+.dark-switch .track { position: relative; width: 38px; height: 20px; border-radius: 999px; background: var(--muted); transition: background .2s; }
+.dark-switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); transition: transform .2s; }
+.dark-switch[aria-checked="true"] .track { background: var(--ink); }
+.dark-switch[aria-checked="true"] .track::after { transform: translateX(18px); }
+@media (max-width: 920px) { .eyebrow { padding-right: 92px; } }
+
+/* walkthrough */
+.walk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 350px); grid-template-areas: "stage narr" "rail rail" "tl tl"; gap: 16px 22px; align-items: stretch; }
+.stage { grid-area: stage; min-width: 0; overflow-x: auto; background: var(--sheet); border: 1px solid var(--line); display: grid; place-items: center; }
+.scene { display: block; width: 100%; height: auto; max-height: max(420px, calc(100vh - 300px)); min-width: 680px; } /* height follows the viewBox; the cap keeps the rail on screen */
+.narr { grid-area: narr; position: relative; min-width: 0; background: var(--card); border: 1px solid var(--line); }
+.narr-in { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; }
+.meta { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; font: 500 13px/1.2 var(--font-body); color: var(--brand-ink); }
+.flow-chip, .tag-chip { padding: 3px 10px; border-radius: 999px; font: 500 12px/1.3 var(--font-mono); background: var(--tw, var(--pod)); color: var(--tt, var(--ink-2)); border: 1px solid color-mix(in srgb, var(--tc, var(--line-2)) 35%, transparent); }
+.narr h2 { margin: 0; font: 400 27px/1.15 var(--font-display); text-wrap: balance; }
+.narr p { margin: 0; }
+.body { color: var(--ink); font-size: 16px; }
+.note { font-size: 14px; color: var(--ink); background: var(--tip-wash); padding: 12px 14px; }
+.note b { display: block; margin-bottom: 3px; font: 700 13px/1.2 var(--font-body); color: var(--tip); }
+.code-refs { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 500 12.5px/1.3 var(--font-mono); }
+.code-refs a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.code-refs a:hover { text-decoration-thickness: 2px; }
+.facts { margin: auto 0 0; display: grid; gap: 9px; border-top: 1px dotted var(--line-2); padding-top: 14px; }
+.facts div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.facts dt { font: 500 13.5px/1.2 var(--font-body); color: var(--ink-2); }
+.facts dd { margin: 0; font: 500 12.5px/1.2 var(--font-mono); padding: 4px 10px; border-radius: 999px; background: var(--tw, var(--pod)); color: var(--tt, var(--ink)); border: 1px solid color-mix(in srgb, var(--tc, var(--line-2)) 35%, transparent); text-align: right; }
+
+.rail { grid-area: rail; min-width: 0; display: flex; gap: 10px; align-items: center; }
+.rail ol { list-style: none; margin: 0; padding: 2px; display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; }
+.rail li { flex: none; }
+.step-btn { width: 100%; display: flex; gap: 8px; align-items: center; appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); border-radius: var(--radius); padding: 7px 10px; cursor: pointer; text-align: left; font: 500 13.5px/1.2 var(--font-body); }
+.step-btn:hover { border-color: var(--line-2); }
+.step-btn .n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 11.5px/1 var(--font-mono); background: var(--pod); color: var(--ink-2); }
+.step-btn.done .n { background: var(--line); }
+.step-btn[aria-current="step"] { background: var(--strong); border-color: var(--strong); color: var(--on-strong); }
+.step-btn[aria-current="step"] .n { background: var(--on-strong); color: var(--strong); }
+.step-btn[data-tag] .n, .step-btn[data-tag][aria-current="step"] .n { background: var(--tw); color: var(--tt); }
+.step-btn .lbl { display: none; }
+.step-btn[aria-current="step"] .lbl { display: inline; }
+.nav-btn { flex: none; appearance: none; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: 500 15px/1 var(--font-body); padding: 11px 16px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
+.nav-btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.nav-btn:disabled { opacity: .35; cursor: default; }
+
+.tl { grid-area: tl; display: grid; gap: 6px; }
+.tl-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: center; }
+.tl-label { text-align: right; font: 500 12.5px/1.2 var(--font-body); color: var(--ink-2); }
+.tl-track { display: flex; gap: 2px; height: 26px; }
+.tl-seg { min-width: 16px; display: grid; place-items: center; font: 500 11.5px/1 var(--font-mono); white-space: nowrap; overflow: hidden; background: var(--tw, transparent); color: var(--tt, var(--ink-2)); box-shadow: inset 0 0 0 var(--tb, 0px) var(--to, var(--tc, transparent)); }
+.tl-seg.hatch { background: repeating-linear-gradient(135deg, var(--tw) 0 5px, transparent 5px 10px); box-shadow: inset 0 0 0 1.5px var(--to, var(--tc)); }
+.tl-seg.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.tl-seg.active { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tl-note { margin: 4px 0 0 128px; font-size: 13px; color: var(--muted); }
+
+/* scene */
+.scene text { font-family: var(--font-body); fill: var(--ink); }
+.grid-line { fill: none; stroke: var(--grid); stroke-width: 1; }
+.scene .card { fill: var(--card); stroke: var(--line-2); stroke-width: 1.2; transition: fill .35s, stroke .35s; }
+.scene .kicker, .scene .k { font: 500 10.5px var(--font-mono); letter-spacing: .08em; fill: var(--muted); }
+.scene .title { font: 500 17px var(--font-display); fill: var(--ink); }
+.scene .line { font: 400 12.5px var(--font-body); fill: var(--ink-2); }
+.scene .mono-line { font: 400 12px var(--font-mono); fill: var(--ink-2); }
+.scene .hair { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 1 3; }
+.scene .v { font: 600 12.5px var(--font-mono); fill: var(--ink); }
+.scene .pod { fill: var(--pod); stroke: var(--line-2); stroke-width: 1.5; }
+.scene .pod-label { font: 500 12.5px var(--font-mono); fill: var(--ink-2); }
+.scene .vm { fill: var(--card); stroke: var(--ink); stroke-width: 1.5; }
+.scene .vm-title { font: 700 16px var(--font-display); fill: var(--ink); }
+.scene .vm-sub { font: 500 11.5px var(--font-mono); fill: var(--muted); }
+.scene .band { fill: var(--band); stroke: var(--line-2); stroke-width: 1.2; }
+.scene .band-label { font: 500 11px var(--font-mono); letter-spacing: .1em; fill: var(--muted); }
+.scene .chip { fill: var(--sheet); stroke: var(--line-2); stroke-width: 1.2; transition: stroke .35s; }
+.scene .chip-text { font: 500 14px var(--font-mono); fill: var(--ink); }
+.scene .chip-tag { font: 500 10.5px var(--font-mono); letter-spacing: .08em; fill: var(--muted); }
+.scene .tag { font: 400 12.5px var(--font-body); fill: var(--ink-2); }
+
+/* flags the engine sets from data-on, data-active, data-dim and data-ghost */
+.scene [data-on] { opacity: 0; transition: opacity .35s ease; }
+.scene [data-on].on { opacity: 1; }
+.scene .dim, .scene [data-on].on.dim { opacity: .5; }
+.scene .dim .io-track { stroke: var(--held); stroke-dasharray: 2 6; marker-end: none; }
+.scene .dim .io-dots { display: none; }
+.scene .ghost { opacity: .6; transition: opacity .35s; }
+.scene .ghost .card { fill: none; stroke: var(--line-2); stroke-dasharray: 6 5; }
+
+.scene .guest { fill: var(--sheet); stroke: var(--line-2); stroke-width: 1.2; transition: fill .4s, stroke .4s; }
+.scene[data-guest="frozen"] .guest { fill: var(--ice-wash); stroke: var(--ice); stroke-width: 1.8; }
+.scene[data-guest="paused"] .guest { fill: var(--pause-wash); stroke: var(--held); stroke-width: 1.8; }
+.scene[data-guest="freezing"] .guest { stroke: var(--ice); stroke-width: 1.8; stroke-dasharray: 6 4; }
+.scene .guest-title { font: 500 13.5px var(--font-body); }
+.scene .badge { fill: var(--ok-wash); stroke: var(--ok); stroke-width: 1.2; transition: fill .3s, stroke .3s; }
+.scene .badge-text { font: 600 10.5px var(--font-mono); letter-spacing: .07em; fill: var(--ok-ink); }
+.scene:is([data-guest="frozen"], [data-guest="freezing"]) .badge { fill: var(--card); stroke: var(--ice); }
+.scene[data-guest="freezing"] .badge { stroke-dasharray: 3 3; }
+.scene:is([data-guest="frozen"], [data-guest="freezing"]) .badge-text { fill: var(--ice-ink); }
+.scene[data-guest="paused"] .badge { fill: var(--card); stroke: var(--held); }
+.scene[data-guest="paused"] .badge-text { fill: var(--held-ink); }
+.scene .ic-run { fill: var(--ok); }
+.scene .ic-ice { fill: none; stroke: var(--ice); stroke-width: 1.6; stroke-linecap: round; }
+.scene[data-guest="freezing"] .ic-ice { transform-box: fill-box; transform-origin: center; animation: spin 3s linear infinite; }
+.scene .ic-pause { fill: var(--held-ink); }
+.scene[data-guest="off"] .guest { fill: var(--pause-wash); stroke: var(--held); stroke-dasharray: 6 4; }
+.scene[data-guest="off"] .badge { fill: var(--card); stroke: var(--held); }
+.scene[data-guest="off"] .badge-text { fill: var(--held-ink); }
+.scene .ic-off { fill: var(--held-ink); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.scene .app { transition: opacity .3s; }
+.scene[data-guest="freezing"] .app { opacity: .7; }
+.scene .doc { fill: var(--card); stroke: var(--ink-2); stroke-width: 1.4; }
+.scene .doc-lines { fill: none; stroke: var(--ink-2); stroke-width: 1.4; stroke-linecap: round; }
+.scene .app-sub { font: 400 11.5px var(--font-body); fill: var(--muted); }
+.scene .agent-box { fill: var(--card); stroke: var(--line-2); stroke-width: 1.2; transition: stroke .3s; }
+.scene .agent-text { font: 500 12px var(--font-body); fill: var(--ink-2); }
+.scene .agent.active .agent-box { stroke: var(--ice); stroke-width: 2; }
+.scene .agent.active .agent-text { fill: var(--ice-ink); font-weight: 700; }
+.scene .disk { fill: var(--pod); stroke: var(--line-2); stroke-width: 1.2; }
+.scene .disk-label { font: 600 12.5px var(--font-mono); }
+.scene .disk-uses { font: 500 12px var(--font-mono); fill: var(--ink-2); }
+.scene[data-writes="extra"] .disk-uses { fill: var(--accent-ink); font-weight: 600; }
+.scene .disk-verb { fill: var(--muted); font-weight: 400; }
+.scene .pvc-chip.active { stroke: var(--data); stroke-width: 1.8; }
+
+.scene .obj-card { stroke: var(--ext); stroke-width: 1.5; }
+.scene .obj-chip { fill: var(--ext-wash); stroke: var(--ext); stroke-width: 1.2; }
+.scene .obj-chip-text { font: 600 12px var(--font-mono); fill: var(--ext-ink); }
+.scene .obj-chip-sub { font: 400 10.5px var(--font-body); fill: var(--ext-ink); }
+.scene[data-obj="busy"] .pulse { animation: develop 1.6s ease-in-out infinite; }
+@keyframes develop { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.scene .check circle { fill: var(--ext); }
+.scene .check path { fill: none; stroke: var(--card); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.scene .extra-card { stroke: var(--accent); stroke-width: 1.5; }
+.scene .extra-chip { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1.4; }
+.scene .extra-chip-text { fill: var(--accent-ink); font-size: 13.5px; }
+.scene .empty-chip { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.scene .empty-text { font: 500 12px var(--font-mono); fill: var(--muted); }
+
+/* markers live in a separate hidden svg, so their classes stay unscoped */
+.mk-data { fill: var(--data); }
+.mk-held { fill: var(--held); }
+.mk-ext { fill: var(--ext); }
+.mk-accent { fill: var(--accent); }
+.mk-bug { fill: var(--bug); }
+.mk-ctrl { fill: var(--line-2); }
+.mk-ctrl-on { fill: var(--ink); }
+
+.scene .io-track { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.scene .io-dots { fill: none; stroke-width: 5.5; stroke-linecap: round; stroke-dasharray: .1 11; animation: flow .9s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -11.1; } }
+.scene .io-g.data .io-track { stroke: var(--data); marker-end: url(#m-data); }
+.scene .io-g.data .io-dots { stroke: var(--data); }
+.scene .io-g.ext .io-track { stroke: var(--ext); marker-end: url(#m-ext); }
+.scene .io-g.ext .io-dots { stroke: var(--ext); }
+.scene .io-g.accent .io-track { stroke: var(--accent); marker-end: url(#m-accent); }
+.scene .io-g.accent .io-dots { stroke: var(--accent); }
+.scene .io-g.bug .io-track { stroke: var(--bug); marker-end: url(#m-bug); }
+.scene .io-g.bug .io-dots { stroke: var(--bug); }
+.scene .io-g.relation .io-track { stroke: var(--muted); stroke-width: 1.8; stroke-dasharray: 5 5; }
+.scene[data-held="1"] .io-g.data .io-track { stroke: var(--held); stroke-dasharray: 6 5; marker-end: url(#m-held); }
+.scene[data-held="1"] .io-g.data .io-dots { display: none; }
+.scene .io-label { font: 600 11.5px var(--font-mono); paint-order: stroke; stroke: var(--band); stroke-width: 4px; stroke-linejoin: round; fill: var(--tt, var(--muted)); }
+.scene .w-label { font: 600 12px var(--font-mono); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; stroke-linejoin: round; fill: var(--data-ink); }
+.scene .w-label.wait { fill: var(--held); }
+
+.scene .ctrl-path path { fill: none; stroke: var(--line-2); stroke-width: 1.6; stroke-dasharray: 4 4; marker-end: url(#m-ctrl); }
+.scene .ctrl-path.active path { stroke: var(--ink); stroke-width: 2; marker-end: url(#m-ctrl-on); animation: march .6s linear infinite; }
+.scene .ctrl-label { font: 600 11px var(--font-mono); fill: var(--ink); }
+@keyframes march { to { stroke-dashoffset: -8; } }
+
+.scene .switch-line { fill: none; stroke: var(--strong); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 400; stroke-dashoffset: 400; transition: stroke-dashoffset .8s ease .1s; }
+.scene .switch-head { fill: var(--strong); opacity: 0; transition: opacity .2s ease .85s; }
+.scene .switch-dot, .scene .switch-pill { fill: var(--strong); }
+.scene .switch-text { font: 600 12px var(--font-mono); letter-spacing: .12em; fill: var(--on-strong); }
+.scene .switch-g.on .switch-line { stroke-dashoffset: 0; }
+.scene .switch-g.on .switch-head { opacity: 1; }
+
+/* a mount or attachment that exists without moving data: a thick line without a head; marching while it is being set up */
+.scene .plug-line { fill: none; stroke: var(--ext); stroke-width: 2.6; stroke-linecap: round; }
+.scene .plug-line.marching { stroke-dasharray: 4 4; animation: march .6s linear infinite; }
+/* smaller text variants for narrow cards */
+.scene .title-sm { font: 500 14px var(--font-display); fill: var(--ink); }
+.scene .mono-line.sm { font-size: 11px; }
+.scene .chip-text.sm { font-size: 12px; }
+.scene .v.sm { font-size: 11.5px; }
+.scene .io-label.data { fill: var(--data-ink); }
+
+.scene .bug-mark circle { fill: var(--bug); }
+.scene .bug-mark path { fill: none; stroke: var(--card); stroke-width: 2.2; stroke-linecap: round; }
+.scene .bug-label { font: 600 12px var(--font-mono); paint-order: stroke; stroke: var(--band); stroke-width: 4px; stroke-linejoin: round; fill: var(--bug-ink); }
+
+/* side by side: slide language — title, red statement, brand table */
+.compare { display: grid; gap: 22px; }
+.compare h2 { margin: 0; font: 400 clamp(26px, 1.4vw + 16px, 36px)/1.12 var(--font-display); text-wrap: balance; }
+.compare h3 { margin: 0 0 8px; font: 500 20px/1.2 var(--font-display); }
+.cmp-head p { margin: 8px 0 0; color: var(--ink-2); max-width: 70ch; font-size: 16px; }
+.panel { background: var(--card); border: 1px solid var(--line); }
+.cmp-chart-wrap { overflow-x: auto; padding: 20px 24px 16px; }
+.cmp-chart { min-width: 760px; display: grid; gap: 14px; }
+.cmp-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; align-items: start; }
+.cmp-name { font: 500 17px/1.2 var(--font-display); padding-top: 35px; }
+.cmp-lanes { display: grid; gap: 5px; }
+.cmp-callouts { position: relative; height: 22px; }
+.callout { position: absolute; bottom: 6px; transform: translateX(-50%); font: 500 11.5px/1 var(--font-mono); white-space: nowrap; color: var(--tt, var(--ink-2)); }
+.callout::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 7px; background: currentColor; }
+.callout.held { color: var(--held-ink); }
+.callout.ext { color: var(--ext-ink); }
+.cmp-track { position: relative; height: 36px; }
+.cmp-track.thin { height: 18px; }
+.cs { position: absolute; top: 0; bottom: 0; border-right: 2px solid var(--card); display: flex; align-items: center; padding: 0 10px; font: 500 13px/1 var(--font-body); white-space: nowrap; overflow: hidden; background: var(--tw, transparent); color: var(--tt, var(--ink-2)); box-shadow: inset 0 0 0 var(--tb, 0px) var(--to, var(--tc, transparent)); }
+.cs.hatch { background: repeating-linear-gradient(135deg, var(--tw) 0 6px, var(--card) 6px 12px); box-shadow: inset 0 0 0 1.5px var(--to, var(--tc)); }
+.cs.outline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tc); }
+.cmp-track.thin .cs { font: 500 11px/1 var(--font-mono); padding: 0 8px; }
+.cmp-axis { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; }
+.axis { position: relative; height: 26px; border-top: 1px solid var(--ink); font: 500 11.5px/1 var(--font-mono); color: var(--muted); }
+.axis span { position: absolute; top: 8px; white-space: nowrap; }
+.axis .tick::before { content: ""; position: absolute; left: 0; top: -9px; width: 1px; height: 6px; background: var(--ink); }
+.legend { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px dotted var(--line-2); display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 7px; }
+.sw { width: 18px; height: 12px; display: inline-block; background: var(--tw); box-shadow: inset 0 0 0 1px var(--to, var(--tc)); }
+.sw.hatch { background: repeating-linear-gradient(135deg, var(--tw) 0 3px, var(--card) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--to, var(--tc)); }
+.sw.outline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tc); }
+.takeaway { margin: 0; font: 400 clamp(21px, .9vw + 15px, 28px)/1.3 var(--font-display); color: var(--brand-ink); max-width: 60ch; text-wrap: balance; }
+.table-wrap { overflow-x: auto; }
+.cmp-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px; }
+.cmp-table th, .cmp-table td { text-align: left; vertical-align: top; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.cmp-table tbody tr:last-child > * { border-bottom: 0; }
+.cmp-table thead th { font: 500 14px/1.3 var(--font-body); color: var(--ink); border-bottom: 3px solid var(--ink); }
+.cmp-table thead th.hl { color: var(--accent-ink); }
+.cmp-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
+.cmp-table tbody th { width: 24%; font-weight: 500; color: var(--ink); }
+.cmp-table td { color: var(--ink-2); }
+.howto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
+.howto-text p { margin: 0 0 10px; color: var(--ink-2); max-width: 60ch; }
+.code-card { min-width: 0; overflow: hidden; }
+.code-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--line); font: 500 12px/1 var(--font-mono); color: var(--muted); }
+.copy-btn { appearance: none; border: 1px solid var(--line-2); background: transparent; color: var(--ink); font: 500 12.5px/1 var(--font-body); padding: 7px 11px; border-radius: var(--radius); cursor: pointer; }
+.code-card pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 400 13px/1.6 var(--font-mono); color: var(--ink); }
+.code-card mark { display: inline-block; min-width: 100%; background: var(--accent-wash); color: var(--accent-ink); font-weight: 600; }
+.code-card .c { color: var(--muted); }
+.back-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.foot { position: relative; font-size: 13px; color: var(--muted); padding: 14px 0 0 16px; }
+.foot::before { content: ""; position: absolute; left: 0; top: 14px; bottom: -44px; width: 1.5px; background: var(--brand); }
+.foot p { margin: 0; max-width: 100ch; }
+
+/* time per step: the "takes" chip in the narration and the thin dark "Takes" line above the lanes */
+.dur-chip::before { content: "takes · "; color: var(--muted); font-weight: 400; }
+.tl-row.takes .tl-track { height: 24px; align-items: flex-end; gap: 2px; }
+.takes-seg { position: relative; flex: 1 1 0; min-width: 16px; display: flex; flex-direction: column; justify-content: flex-end; }
+.takes-line { display: block; height: 1px; background: var(--line); }
+.takes-seg.has .takes-line { height: 2px; background: var(--strong); }
+.takes-seg.active .takes-line { height: 4px; }
+.takes-lbl { display: block; max-width: 100%; font: 500 11px/1.2 var(--font-mono); color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px 3px; }
+.takes-lbl::before { content: attr(data-short); }
+.takes-seg.active .takes-lbl { font-weight: 700; }
+.takes-seg.has:hover .takes-lbl, .takes-seg.has:focus-within .takes-lbl { position: absolute; left: 0; bottom: 4px; max-width: none; overflow: visible; z-index: 2; padding: 4px 9px; background: var(--strong); color: var(--on-strong); border-radius: var(--radius); }
+.takes-seg.has:hover .takes-lbl::before, .takes-seg.has:focus-within .takes-lbl::before { content: attr(data-long); }
+.takes-seg:last-child.has:hover .takes-lbl, .takes-seg:last-child.has:focus-within .takes-lbl { left: auto; right: 0; }
+.narr code, .api-list code, .cmp-table code, .howto-text code, .intro code { white-space: normal; overflow-wrap: anywhere; }
+
+/* learning mode: the Background view, a reading page in the same vocabulary */
+.intro-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.intro-card { padding: 20px 24px 22px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.intro-card h3 { margin: 0; }
+.intro-card p { margin: 0; color: var(--ink-2); max-width: 70ch; }
+.intro-card .takeaway { max-width: none; }
+.intro-chain { margin: 2px 0; }
+.intro-table { min-width: 0; font-size: 14px; }
+.intro-table th { width: 32%; }
+.intro-watch { margin: 0; padding-left: 20px; color: var(--ink-2); display: grid; gap: 6px; }
+
+/* presentation mode: fewer words, set larger for a projector */
+.page[data-mode="presentation"] .body { font-size: 18px; }
+.page[data-mode="presentation"] .narr h2 { font-size: 30px; }
+.page[data-mode="presentation"] .note { font-size: 15px; }
+
+.api-list { margin: 0; display: grid; gap: 2px; font-size: 14.5px; }
+.api-list dt { font: 500 13px/1.5 var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
+.api-list dt code { font-size: 1em; background: transparent; padding: 0; white-space: normal; }
+.api-list dd { margin: 0 0 10px; color: var(--ink-2); line-height: 1.5; max-width: 70ch; }
+.api-list dd:last-child { margin-bottom: 0; }
+.api-list dd code { font-size: .86em; }
+.chain { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chain .r { padding: 4px 10px; border-radius: 999px; font: 500 12px/1.3 var(--font-mono); background: var(--tw, var(--pod)); color: var(--tt, var(--ink-2)); box-shadow: inset 0 0 0 1px var(--tc, var(--line-2)); }
+.chain .arr { color: var(--ink-2); font-size: 15px; }
+.chain .lbl { font: 500 12px/1.2 var(--font-body); color: var(--muted); margin-right: 4px; }
+
+@media (max-width: 560px) { .step-btn[aria-current="step"] .lbl { display: none; } }
+@media (max-width: 920px) {
+  .walk { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "rail" "narr" "tl"; }
+  .narr-in { position: static; }
+  .howto, .api-grid, .intro-grid { grid-template-columns: minmax(0, 1fr); }
+  .tl-row { grid-template-columns: 92px minmax(0, 1fr); }
+  .tl-note { margin-left: 0; }
+  .tl-label { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene *, .scene { animation: none !important; transition: none !important; }
+}
+/* VEP 90 */
+:root { --muted: #53667c; --line: #d8e1e9; }
+:root[data-dark] { --muted: #a8b8cb; --line: #334257; }
+body { line-height:1.52; }
+.page { grid-template-columns:minmax(0,1fr); gap:18px; padding-inline:max(22px,env(safe-area-inset-left,0px)); }
+main,section,figure,aside,.intro-grid,.compare,.tl,.walk,.cmp-lanes,.howto,.panel { min-width:0; }
+main,.compare,.intro-card { grid-template-columns:minmax(0,1fr); }
+a { color:var(--link); text-decoration-thickness:1px; text-underline-offset:3px; }
+a:hover { text-decoration-thickness:2px; }
+button,a { touch-action:manipulation; }
+button:focus-visible,a:focus-visible,.narr-in:focus-visible { outline:2px solid var(--link); outline-offset:3px; }
+button:not(:disabled) { cursor:pointer; }
+.top { padding-bottom:3px; gap:14px 18px; }
+.eyebrow { color:var(--accent-ink); margin-bottom:12px; letter-spacing:.015em; font-weight:600; }
+.eyebrow::before { background:var(--accent); width:3px; }
+.eyebrow span { font-family:var(--font-mono); font-weight:500; }
+h1 { font-size:clamp(31px,2.1vw + 13px,43px); font-weight:520; letter-spacing:-.025em; }
+.title-block { max-width:75ch; }
+.lede { margin-top:9px; max-width:72ch; font-size:15.5px; }
+code { white-space:normal; overflow-wrap:anywhere; padding:.07em .26em; }
+.tabs { gap:2px; }
+.tab { padding-inline:12px; }
+.tab[aria-selected=true] { border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+.ghost-btn { padding-inline:13px; }
+.panel,.stage,.narr { border-radius:8px; }
+.nav-btn:hover,.copy-btn:hover { background:var(--sheet); border-color:var(--accent); color:var(--accent-ink); }
+.nav-btn.primary:hover { color:var(--on-strong); background:var(--strong); border-color:var(--strong); }
+.compare { gap:18px; }
+.intro-card { padding:21px 24px; }
+.intro-card h3,.howto h3 { font-weight:550; letter-spacing:-.016em; }
+.intro-card p { max-width:80ch; }
+.intro-card .back-row { margin-top:5px; }
+.first-row { align-items:stretch; }
+.lead-card { padding:14px 18px 14px 0; gap:13px; align-content:center; }
+.lead-card p { max-width:66ch; font-size:16px; }
+.lead-card h2,.cmp-head h2 { font-size:clamp(25px,1.4vw + 12px,32px); font-weight:500; letter-spacing:-.015em; }
+.preview { margin:0; padding:15px 14px 12px; background:var(--sheet); display:grid; align-content:center; gap:10px; }
+.preview-tools,.scenario { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.preview-tools,.preview figcaption { padding-inline:7px; }
+.micro { text-transform:uppercase; font:600 11.5px var(--font-mono); color:var(--muted); letter-spacing:.075em; }
+.preview figcaption { font-size:14px; color:var(--ink-2); min-height:1.55em; }
+.selector { display:inline-flex; padding:3px; gap:2px; border-radius:7px; border:1px solid var(--line); background:var(--pod); }
+.selector button { color:var(--ink-2); border:1px solid transparent; border-radius:4px; font:500 13px/1.25 var(--font-body); padding:6px 11px; background:none; }
+.selector button:hover { color:var(--ink); border-color:var(--line-2); }
+.selector button[aria-pressed=true] { color:var(--accent-ink); border-color:var(--accent); background:var(--accent-wash); font-weight:600; }
+.selector [data-outcome=timeout][aria-pressed=true] { color:var(--bug-ink); border-color:var(--bug); background:var(--bug-wash); }
+.mini { min-width:0; width:100%; max-height:263px; height:auto; }
+.mini .mono-line,.mini .obj-chip-text,.mini .disk-label { font-size:14px; }
+.mini .pod-label { font-size:14px; }
+.mini:not([data-state=mounted]) .mini-stream { display:none; }
+.mini:not([data-state=mounted]) .mini-mount rect { fill:var(--sheet); stroke:var(--line-2); stroke-dasharray:5 4; }
+.mini:not([data-state=mounted]) .mini-mount text { fill:var(--muted); }
+.mini[data-state=mounted] .mini-mount rect { fill:var(--accent-wash); }
+.mini .plug-line { stroke:var(--data); }
+.mini .kicker { font-size:12px; }
+.takeaway-card { background:var(--sheet); border-left:3px solid var(--accent); }
+.takeaway-card p:last-child { max-width:108ch; }
+.takeaway-card .takeaway { color:var(--accent-ink); max-width:none; }
+.intro-chain { margin:0; }
+.intro-table td,.intro-table th { padding:10px; }
+.intro-table tbody th { width:37%; }
+.intro-table code { word-break:normal; }
+.api-list dt { font-size:14px; font-weight:600; }
+.api-list dd { font-size:15px; }
+.guide p,.guide li { max-width:112ch; }
+.foot p { max-width:133ch; }
+.foot p+p { margin-top:4px; }
+.foot { padding-top:6px; }
+.foot::before { top:6px; bottom:0; background:var(--accent); }
+.foot code { color:var(--ink-2); }
+.foot a code { color:var(--link); }
+/* The diagram uses the same pod, node and storage vocabulary as the pool. */
+.walk { grid-template-columns:minmax(0,1fr) clamp(341px,28vw,382px); gap:13px 18px; }
+.stage { display:flex; flex-direction:column; justify-content:center; align-items:stretch; overflow:visible; }
+#scene { min-width:0; overflow:hidden; }
+.scene .symbol { fill:none; stroke:var(--ink-2); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.scene .symbol.folder { stroke:var(--accent); }
+.scene .symbol.storage { stroke:var(--ext); }
+.scene .kicker,.scene .band-label { font-weight:600; }
+.scene .title,.scene .title-sm { font-weight:600; }
+.scene .line { font-size:13px; }
+.scene .mono-line { font-size:12.5px; }
+.scene .vm { stroke:var(--brand); }
+.scene .podbox { stroke:var(--muted); }
+.scene .actor.active > .card { stroke:var(--accent); stroke-width:2; fill:var(--accent-wash); }
+.scene .utility-spec > .card { stroke:var(--line-2); stroke-dasharray:5 4; fill:var(--sheet); }
+.scene .utility-spec.active > .card { stroke:var(--accent); stroke-dasharray:none; fill:var(--accent-wash); }
+.scene .utility-spec.active text,.scene .directory.active text { fill:var(--accent-ink); }
+.scene .entry-dot { fill:var(--accent); }
+.scene .ghost { opacity:1; }
+.scene .ghost .card { fill:var(--sheet); stroke-dasharray:5 5; stroke:var(--line-2); }
+.scene .ghost text { fill:var(--muted); }
+.scene .ghost .symbol { stroke:var(--muted); }
+.scene .halo,.scene .io-label { paint-order:stroke; stroke-width:5px; stroke:var(--sheet); stroke-linejoin:round; }
+.scene .ctrl-label { font-size:11.8px; }
+.scene .ctrl-path.active path { stroke:var(--brand-ink); }
+.mk-ctrl-on { fill:var(--brand-ink); }
+.scene .wait-rect { fill:var(--pause-wash); stroke:var(--held); }
+.scene .plug-line { stroke:var(--accent); stroke-width:3; }
+.scene[data-stage=detaching] .plug-line { stroke-dasharray:4 4; animation:march .6s linear infinite; }
+.scene[data-phase=Pending] .status .card,.scene:is([data-action=wait],[data-action=stall]) .cp > .card { stroke:var(--held); stroke-width:1.75; fill:var(--pause-wash); }
+.scene[data-phase=Scheduling] .status .card { stroke:var(--ok); stroke-width:1.75; fill:var(--ok-wash); }
+.scene[data-phase=Scheduling] .status .check circle { fill:var(--ok); }
+.scene[data-phase=Scheduling] .status .title { fill:var(--ok-ink); }
+.scene[data-phase=Failed] .status .card { stroke:var(--bug); stroke-width:1.75; fill:var(--bug-wash); }
+.scene[data-phase=Failed] .status .title { fill:var(--bug-ink); }
+.scene[data-stage=writing] .obj-card { stroke:var(--data); stroke-width:2; fill:var(--data-wash); }
+.scene[data-stage=writing] .storage { stroke:var(--data); }
+.scene[data-stage=writing] .storage-area .title-sm { fill:var(--data-ink); }
+.scene:is([data-action=wait],[data-action=stall]) .entry-dot,.scene[data-stage=attaching] .helper > rect { animation:blink 1.6s ease-in-out infinite; }
+@keyframes blink { 0%,100% { opacity:.52; } 50% { opacity:1; } }
+.scene [data-on]:not(.on) { visibility:hidden; transition:none; }
+.scene .io-g:not(.on) .io-dots { animation:none; }
+#compact-scene { display:none; }
+#scene[data-compact] #compact-scene { display:block; }
+#scene[data-compact] #wide-scene { display:none; }
+#compact-scene .line { font-size:12px; }
+#compact-scene .ctrl-label { font-size:11px; }
+#compact-scene .mono-line { font-size:12px; }
+#compact-scene .kicker { font-size:10.5px; }
+.scene-key { display:flex; align-items:center; justify-content:center; gap:8px 23px; padding:9px 12px; font-size:12.5px; flex-wrap:wrap; border-top:1px solid var(--line); color:var(--ink-2); background:var(--card); border-radius:0 0 8px 8px; }
+.scene-key span { display:flex; gap:7px; align-items:center; }
+.key-line { height:0; width:25px; border-top:2px dashed var(--brand-ink); position:relative; }
+.key-line:not(.mount)::after { content:""; border:4px solid transparent; border-left:6px solid var(--brand-ink); position:absolute; right:-6px; top:-5px; }
+.key-line.mount { border-top:3px solid var(--accent); }
+.key-line.bytes { border-top:3px dotted var(--data); }
+.key-line.bytes::after { border-left-color:var(--data) !important; }
+.scenario { padding:9px 18px; border-bottom:1px solid var(--line); background:var(--card); border-radius:8px 8px 0 0; }
+.scenario strong { font-size:14px; font-weight:600; }
+.narr-in { gap:11px; padding:18px 20px; scrollbar-width:thin; }
+.narr-in > * { flex-shrink:0; }
+.meta { gap:7px 10px; }
+.narr h2 { font-size:clamp(23px,1.8vw,27px); font-weight:500; letter-spacing:-.018em; }
+.narr .body { font-size:15.5px; line-height:1.5; }
+.note { font-size:14px; line-height:1.45; padding:11px 13px; border-radius:5px; }
+.note b { display:inline; margin-right:.45em; }
+.facts { gap:6px; padding-top:11px; }
+.facts dd { padding:3px 9px; }
+.code-refs { gap:6px 12px; font-size:12px; }
+.code-refs a { text-underline-offset:2.5px; }
+.step-btn .lbl { display:inline; }
+.rail ol { justify-content:safe center; }
+.rail { justify-content:space-between; }
+.tl-row { grid-template-columns:110px minmax(0,1fr); }
+.tl-note { margin-left:120px; font-size:12.5px; }
+.tl { gap:7px; }
+.tl-seg { position:relative; border:0; padding:0; border-radius:2px; }
+.tl-seg:hover { outline:1px solid var(--ink-2); outline-offset:1px; }
+.tl-seg.active { z-index:1; }
+.tl-seg .segment-label { font:inherit; }
+.dur-chip { line-height:1.35; }
+.dur-chip::before { color:inherit; }
+.takes-seg .takes-lbl { text-align:center; padding-bottom:4px; }
+.takes-seg.has:hover .takes-lbl,.takes-seg.has:focus-within .takes-lbl { left:50%; transform:translateX(-50%); }
+.takes-seg.has:last-child:hover .takes-lbl,.takes-seg.has:last-child:focus-within .takes-lbl { left:auto; right:0; transform:none; }
+.takes-lbl { max-width:100%; }
+.tl-seg.held { background:var(--pause-wash); }
+.tl-seg.none { color:var(--muted); }
+.tl-seg.active.hatch { font-weight:700; }
+/* Keep the comparison readable at narrow widths. */
+.cmp-head p { max-width:90ch; }
+.cmp-row { align-items:center; }
+.cmp-row:first-child .cmp-name { padding-top:24px; }
+.cmp-name { padding-top:0; font-size:16px; font-weight:600; }
+.cmp-chart { min-width:0; }
+.cmp-chart-wrap { padding:16px 22px; }
+.cmp-callouts { height:25px; }
+.cmp-track { isolation:isolate; }
+.cmp-track::before,.cmp-track::after { content:""; position:absolute; width:0; top:-4px; bottom:-4px; border-left:1px dashed color-mix(in srgb,var(--ink) 45%,transparent); z-index:2; pointer-events:none; }
+.cmp-track::before { left:32%; }
+.cmp-track::after { left:80%; }
+.cs { appearance:none; border:0; border-right:2px solid var(--card); border-radius:2px; justify-content:center; padding-inline:5px; min-width:0; }
+.cs.base { background:var(--pod); color:var(--ink-2); }
+button.cs:hover,button.cs:focus-visible { outline:2px solid var(--ink); z-index:3; outline-offset:1px; text-decoration:underline; text-underline-offset:3px; }
+.cmp-track.thin { height:24px; }
+.cmp-track.thin .cs { font-size:12px; }
+.legend { row-gap:6px; }
+.legend .sw { flex:none; }
+.howto-text p { max-width:76ch; }
+.caution { border-top:1px solid var(--line); padding:12px 16px; font-size:14px; background:var(--tip-wash); margin:0; }
+.code-card pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.cases tbody th { width:21%; }
+.cases td { width:39.5%; }
+.cases tbody th a { color:var(--ink); text-decoration:underline dotted var(--line-2); }
+.cases tbody th a:hover { color:var(--link); }
+@media (max-width:1300px) {
+ .title-block { max-width:min(51vw,69ch); }
+ .tab { padding-inline:10px; }
+ .step-btn { padding-inline:8px; gap:6px; }
+ .narr-in { padding:14px 16px; gap:9px; }
+ .narr .body { font-size:15px; }
+ .facts { gap:4px; padding-top:8px; }
+}
+@media (max-width:1150px) {
+ .title-block { max-width:85ch; }
+ .controls { justify-content:space-between; width:100%; }
+ .step-btn:not([aria-current]) .lbl { display:none; }
+ .lead-card { padding-right:0; }
+ .intro-card:not(.lead-card) { padding:16px; }
+ .walk { gap:12px; }
+ .title-block .lede { max-width:90ch; }
+ .selector button { padding-inline:8px; }
+}
+@media (min-width:921px) and (max-width:1080px) {
+ .walk { grid-template-columns:minmax(0,1fr) 315px; }
+ .stage { min-height:442px; }
+ .tl-seg { font-size:10.8px; }
+ .scene-key { font-size:12px; }
+}
+@media (max-width:920px) {
+ .page { padding-inline:16px; }
+ .top { gap:9px; }
+ .lead-card { padding-block:0 3px; }
+ .walk { grid-template-columns:minmax(0,1fr); grid-template-areas:"stage" "rail" "narr" "tl"; }
+ .narr-in { position:static; overflow:visible; display:grid; grid-template-columns:minmax(0,1fr); }
+ .facts { margin-top:5px; }
+ .narr .body { font-size:16px; }
+ .tl-note { margin-left:0; }
+ .tl-row { grid-template-columns:85px minmax(0,1fr); }
+ .tl-seg { font-size:11px; }
+ .intro-grid,.howto { grid-template-columns:minmax(0,1fr); }
+ .intro-grid.first-row { grid-template-columns:minmax(0,1fr); }
+ .first-row .preview { grid-row:1; }
+ .mini { max-height:252px; }
+ .cmp-row,.cmp-axis { grid-template-columns:82px minmax(0,1fr); gap:8px; }
+ .cmp-chart-wrap { padding:12px; }
+ .cs { font-size:12px; }
+}
+@media (max-width:720px) {
+ .tab { font-size:14px; padding:11px 7px; justify-content:center; }
+ .tabs { width:100%; justify-content:space-between; }
+ .top { position:relative; }
+ .controls { gap:0; }
+ .eyebrow { padding-right:165px; min-height:26px; display:flex; align-items:center; flex-wrap:wrap; font-size:12.5px; margin-bottom:9px; }
+ .eyebrow span { display:none; }
+ #present { position:absolute; right:88px; top:-5px; padding:7px 9px; font-size:12.5px; }
+ .dark-switch { top:-7px; right:0; }
+ .lede { margin-top:8px; font-size:15px; }
+ .page { gap:12px; padding-inline:12px; padding-top:17px; }
+ .preview { padding:10px 5px; }
+ .preview-tools,.preview figcaption { padding-inline:6px; }
+ .preview figcaption { font-size:13.5px; }
+ .micro { font-size:10px; }
+ .selector button { font-size:12.5px; padding:6px 7px; }
+ .nav-btn { font-size:14px; padding:11px 12px; }
+ .rail { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+ .rail ol { grid-column:1 / -1; grid-row:1; justify-content:space-between; gap:3px; }
+ .rail li { flex:1; }
+ .step-btn { padding:5px 1px; justify-content:center; }
+ .step-btn .lbl { display:none !important; }
+ .tl-row { grid-template-columns:minmax(0,1fr); gap:4px; }
+ .tl-label { text-align:left; font-size:12.5px; font-weight:600; }
+ .tl-track { gap:3px; }
+ .tl { gap:9px; padding:2px 3px; }
+ .takes-seg.has:hover .takes-lbl::before,.takes-seg.has:focus-within .takes-lbl::before { content:attr(data-short); }
+ .takes-seg .takes-lbl { font-size:10.5px; padding-inline:0; }
+ .tl-row.takes .tl-track { height:21px; }
+ .scene-key { gap:9px 16px; padding-inline:5px; font-size:12px; }
+ .key-line { width:19px; }
+ .scenario { padding:9px 10px; gap:6px; }
+ .scenario strong { font-size:13px; }
+ .scenario .selector { flex:1; }
+ .scenario .selector button { flex:1; white-space:nowrap; }
+ .cmp-row,.cmp-axis { grid-template-columns:minmax(0,1fr); gap:6px; }
+ .cmp-axis > span { display:none; }
+ .cmp-name,.cmp-row:first-child .cmp-name { padding:0; font-size:15px; }
+ .cmp-track { height:45px; }
+ .cmp-track.thin { height:32px; }
+ .cmp-track.thin .cs,.cs { white-space:normal; text-align:center; font-size:11.5px; line-height:1.2; padding-inline:2px; overflow:visible; }
+ .callout { font-size:10.5px; }
+ .legend { font-size:12px; }
+ .axis { font-size:11px; }
+ .cases { min-width:0; display:block; }
+ .cases thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+ .cases tbody,.cases tr { display:block; }
+ .cases tbody tr th,.cases tbody tr td { display:block; width:100%; padding:9px 14px; border:0; }
+ .cases tbody tr th { font-size:16px; font-weight:600; border-top:1px solid var(--line); }
+ .cases tr td::before { content:"In time"; display:block; color:var(--accent-ink); font-weight:600; font-size:13px; }
+ .cases tr td:last-child::before { content:"Timeout"; color:var(--bug-ink); }
+ .intro-table tbody th { width:36%; }
+ .intro-table th,.intro-table td { padding:8px 5px; }
+ .intro-table th { overflow-wrap:anywhere; }
+ .code-card pre { padding:12px; font-size:12px; }
+ .intro-card h3,.howto h3 { font-size:19px; }
+ .howto { gap:12px; }
+ .intro-grid,.compare { gap:13px; }
+ .takeaway { font-size:21px; }
+}
+@media (max-width:460px) {
+ .eyebrow { max-width:100%; font-size:11px; padding-left:9px; padding-right:148px; }
+ .micro { display:none; }
+ .preview-tools { justify-content:center; }
+ .selector { width:100%; }
+ .selector button { flex:1; }
+ .tabs { display:grid; grid-template-columns:auto auto auto auto; gap:0; }
+ .tab { font-size:clamp(11.5px,3.38vw,14px); padding-inline:3px; letter-spacing:-.1px; }
+ .scenario { justify-content:center; }
+ .scenario strong { display:none; }
+ .dark-switch { font-size:12px; gap:5px; }
+ #present { right:78px; }
+ .preview figcaption { min-height:3.05em; }
+ .narr-in { padding:14px; }
+ .intro-chain { align-items:start; flex-direction:column; }
+ .intro-chain .arr { transform:rotate(90deg); margin-left:12px; line-height:.8; }
+ .intro-card:not(.lead-card) { padding:15px; }
+ .scene-key { font-size:11.5px; gap:8px; }
+ .scene-key span { gap:5px; }
+ .scene-key .key-line { width:15px; }
+ .cmp-chart-wrap { padding:11px 8px; }
+ .cmp-track.thin .cs,.cs { font-size:10.5px; }
+ .cases tr td { font-size:14px; }
+ .nav-btn { padding-inline:9px; }
+ .mini .vm-title { font-size:18px; }
+ .mini .mono-line,.mini .disk-label,.mini .obj-chip-text,.mini .pod-label { font-size:16px; }
+ .mini .w-label { font-size:13px; }
+ .foot { padding-inline-start:10px; }
+}
+@media (max-width:360px) {
+ .eyebrow { max-width:151px; padding-right:0; }
+ .mini .w-label { font-size:12px; }
+ .tab { padding-inline:1.5px; }
+ .cmp-track.thin .cs,.cs { font-size:10px; }
+ .nav-btn { font-size:13px; }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; animation:none !important; } }
+#scene[data-compact] { max-height:none; }
+
+
+.cmp-track::before,.cmp-track::after { z-index:-1; }
+.cmp-track .cs.outline { background:var(--card); }
+#scene .tl-seg { font-variant-numeric:tabular-nums; }
+#scene .ghost .card { fill:color-mix(in srgb, var(--sheet) 45%, var(--pod)); }
+#scene .ghost .title,#scene .ghost .title-sm,#scene .ghost .kicker { fill:var(--ink-2); }
+#scene[data-compact] { max-width:440px; align-self:center; }
+#scene .utility-spec.active text { font-weight:500; }
+#scene .utility-spec.active .v { font-weight:600; }
+@media (max-width:720px) {
+ .tl-seg { font-size:10.5px; }
+ .tl-track { gap:2px; }
+ .preview figcaption { min-height:3.1em; }
+}
+@media (min-width:921px) and (max-height:840px) {
+ .page { padding-top:16px; gap:12px; }
+ .eyebrow { margin-bottom:7px; }
+ h1 { font-size:34px; }
+ .lede { margin-top:5px; font-size:14.5px; }
+ .narr-in { gap:8px; padding:13px 16px; }
+ .narr h2 { font-size:23px; }
+ .narr .body { font-size:15px; line-height:1.43; }
+ .note { font-size:13.5px; padding:9px 11px; }
+ .facts { padding-top:8px; gap:4px; }
+ .facts dd { font-size:12px; padding:2px 8px; }
+ .scenario { padding-block:5px; }
+ .scene-key { padding-block:6px; }
+ .walk { row-gap:9px; }
+}
+
+@media (min-width:921px) and (max-width:1080px) {
+ .walk { grid-template-columns:minmax(0,1fr) 323px; }
+ .narr-in { padding:13px; gap:8px; }
+ .narr h2 { font-size:22px; }
+ .narr .body { font-size:14.5px; line-height:1.42; }
+ .note { font-size:13.5px; line-height:1.4; }
+ .facts { gap:4px; }
+ .facts dd { padding:2px 7px; }
+ .stage { min-height:468px; }
+ .scenario { padding:7px 12px; }
+ .selector button { padding:6px 8px; }
+}
+@media (max-width:580px) {
+ .tl-seg { font-size:10px; }
+ .tl-row:first-of-type .takes-lbl { font-size:10px; }
+}
+@media (max-width:720px) {
+ :fullscreen #present { font-size:0; }
+ :fullscreen #present::before { content:"Exit"; font-size:13px; }
+}
+.code-card pre mark { display:inline; padding:1px 3px 1px 0; }
+.code-card pre { tab-size:2; }
+@media (min-width:921px) and (max-width:1080px) {
+  .narr-in { gap:7px; }
+  .facts { padding-top:6px; }
+}
+@media (max-width:420px) {
+  .code-card pre { word-break:break-word; }
+  .intro-table th code { overflow-wrap:anywhere; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="m-data" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="mk-data" d="M0 .8L10 5L0 9.2Z"/></marker>
+    <marker id="m-held" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="mk-held" d="M0 .8L10 5L0 9.2Z"/></marker>
+    <marker id="m-ext" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="mk-ext" d="M0 .8L10 5L0 9.2Z"/></marker>
+    <marker id="m-accent" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="mk-accent" d="M0 .8L10 5L0 9.2Z"/></marker>
+    <marker id="m-bug" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="mk-bug" d="M0 .8L10 5L0 9.2Z"/></marker>
+    <marker id="m-ctrl" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path class="mk-ctrl" d="M0 .8L10 5L0 9.2Z"/></marker>
+    <marker id="m-ctrl-on" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="mk-ctrl-on" d="M0 .8L10 5L0 9.2Z"/></marker>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path class="grid-line" d="M20 0H0V20"/></pattern>
+  </defs>
+</svg>
+
+<div class="page">
+  <header class="top">
+    <button class="dark-switch" id="dark-btn" type="button" role="switch" aria-checked="false" title="Dark mode (D)">Dark<span class="track"></span></button>
+    <div class="title-block">
+      <p class="eyebrow">KubeVirt · SIG Storage · VEP 90<span> · spec.utilityVolumes</span></p>
+      <h1>Utility volumes for virt-launcher</h1>
+      <p class="lede">VEP 90 proposes a way to mount <code>data-pvc</code> in the pod running <code>my-vmi</code>. Follow the mount and see why a migration might wait.</p>
+    </div>
+    <div class="controls">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Flow"></div>
+      <button class="ghost-btn" id="present" type="button">Present</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-intro" class="compare intro" aria-label="Background" hidden>
+      <div class="intro-grid first-row">
+        <section class="intro-card lead-card">
+          <h2>Where can a memory dump go?</h2>
+          <p>Imagine you need diagnostics from a running virtual machine. The guest already has one disk, <code>system-disk</code>. You want the software around the VM to save a dump on separate storage. Giving the guest a second disk would expose that storage to the operating system inside the VM.</p>
+          <p>Look at the two boundaries in the drawing. The <code>virt-launcher</code> pod surrounds the guest. A directory inside the pod can sit outside the guest, so the pod has a place to write while the guest keeps exactly the same disk.</p>
+          <div class="back-row">
+            <button class="nav-btn primary" data-go="lifecycle" type="button">Start the walkthrough →</button>
+            <button class="nav-btn" data-go="compare" type="button">Side by side</button>
+          </div>
+        </section>
+        <figure class="panel preview" aria-label="Explore the mount before, during and after a dump">
+          <div class="preview-tools">
+            <span class="micro">Pod and guest</span>
+            <div class="selector" role="group" aria-label="Attachment state">
+              <button type="button" data-preview="before" aria-pressed="false">Before</button>
+              <button type="button" data-preview="mounted" aria-pressed="true">Mounted</button>
+              <button type="button" data-preview="after" aria-pressed="false">Detached</button>
+            </div>
+          </div>
+          <svg id="preview" class="scene mini" data-state="mounted" viewBox="0 0 562 222" role="img" aria-label="The system disk stays inside the guest. The data-pvc directory is available to the pod alone.">
+            <rect width="562" height="222" fill="url(#grid)"/>
+            <rect class="pod" x="18" y="8" width="526" height="145" rx="8"/>
+            <text class="pod-label" x="34" y="32">virt-launcher pod</text>
+            <g transform="translate(34 45)">
+              <rect class="vm" width="226" height="91" rx="6"/>
+              <text class="vm-title" x="16" y="29">Guest</text>
+              <text class="mono-line" x="208" y="29" text-anchor="end">my-vmi</text>
+              <rect class="disk" x="15" y="43" width="196" height="34" rx="5"/>
+              <g class="symbol" transform="translate(28 52)"><rect width="24" height="15" rx="3"/><path d="M4 6h9M18 10h1"/></g>
+              <text class="disk-label" x="66" y="65">system-disk</text>
+            </g>
+            <g transform="translate(294 45)" class="mini-mount">
+              <rect class="card extra-card" width="233" height="91" rx="6"/>
+              <g transform="translate(17 18)" class="symbol folder"><path d="M0 5V1h10l4 5h13v16H0Z M0 8h27"/></g>
+              <text class="vm-title" x="56" y="35">Utility directory</text>
+              <text class="mono-line" id="mini-mount" x="17" y="65">Mounted in the pod</text>
+            </g>
+            <g class="mini-stream">
+              <path class="plug-line" d="M411 136V176"/>
+              <g class="io-g data"><path class="io-track" d="M411 136V174"/><path class="io-dots" d="M411 138V165"/></g>
+              <text class="w-label" x="424" y="166">dump output</text>
+            </g>
+            <g transform="translate(294 178)">
+              <rect class="obj-chip" width="233" height="36" rx="6"/>
+              <g class="symbol storage" transform="translate(17 8)"><ellipse cx="12" cy="4" rx="11" ry="4"/><path d="M1 4v12c0 6 22 6 22 0V4M1 10c0 6 22 6 22 0"/></g>
+              <text class="obj-chip-text" x="54" y="23">PVC · data-pvc</text>
+            </g>
+            <text class="kicker" x="34" y="188">GUEST DISKS</text>
+            <text class="vm-title" x="34" y="210">1 throughout</text>
+          </svg>
+          <figcaption id="preview-text" aria-live="polite">The pod writes to <code>data-pvc</code> through a directory outside the guest.</figcaption>
+        </figure>
+      </div>
+      <div class="intro-grid origin">
+        <section class="panel intro-card">
+          <h3>Why add another list?</h3>
+          <p>The VEP describes an existing <code>memoryDump</code> source in <code>spec.volumes</code>. That exception puts temporary storage alongside guest volumes. Every consumer that treats the list as VM state, including migration and restore logic, has to recognize the exception.</p>
+          <p>A separate list on the running VirtualMachineInstance (VMI) lets backups and diagnostics share one attachment mechanism. They can use it for different purposes without adding a special volume source for each one. <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L186-L212" target="_blank" rel="noopener noreferrer">Read the design alternatives</a></p>
+        </section>
+        <section class="panel intro-card">
+          <h3>What does the controller own?</h3>
+          <p>A workflow controller names a PersistentVolumeClaim (PVC) in the VMI’s utility list. KubeVirt reuses its hotplug machinery to mount the storage. That costs an attachment pod and makes prompt cleanup important. When the operation ends, its controller removes the entry.</p>
+          <p>The VEP uses a memory dump to illustrate this contract. It leaves the actual dump procedure to its own workflow and lists conversion of the older API as a beta plan. <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L229-L233" target="_blank" rel="noopener noreferrer">Read the scope note</a> · <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L280-L284" target="_blank" rel="noopener noreferrer">Beta plan</a></p>
+        </section>
+      </div>
+      <section class="panel intro-card takeaway-card">
+        <h3>What stays the same</h3>
+        <p class="takeaway">The pod gains a directory. The guest keeps its original disk.</p>
+        <div class="chain intro-chain" aria-label="The life of the directory"><span class="lbl">Inside virt-launcher</span><span class="r">No mount</span><span class="arr">→</span><span class="r accent">Directory available</span><span class="arr">→</span><span class="r">Mount removed</span></div>
+        <p>That boundary explains the migration rule. The directory serves work on the source pod. Copying it to another node would treat it as VM state. Instead, a migration waits while the VMI requests any utility volumes. A configurable timeout bounds that wait, and the workflow keeps control of the mount.</p>
+      </section>
+      <div class="intro-grid">
+        <section class="panel intro-card">
+          <h3>Who does what</h3>
+          <dl class="api-list">
+            <dt>Operator and workflow controller</dt><dd>The operator requests an operation. A KubeVirt controller with the appropriate service account manages the entry and tracks the result of that operation.</dd>
+            <dt>VirtualMachineInstance · my-vmi</dt><dd>The running instance records what storage the pod should have. Its status records what has happened to the attachment.</dd>
+            <dt>virt-controller</dt><dd>In the control plane, it watches the VMI for changes and coordinates hotplug. The migration controller checks the same list before scheduling a move.</dd>
+            <dt>virt-handler</dt><dd>On the source node, this agent manages the pod’s volume operations. Watch the directory appear and disappear inside the pod boundary.</dd>
+            <dt>virt-launcher and the guest</dt><dd>The pod hosts the running VM. Its own filesystem can expose a directory that has no corresponding device in the guest.</dd>
+            <dt>PersistentVolumeClaim · data-pvc</dt><dd>The claim names the storage for the output. We assume it already exists and that the workflow keeps it after detaching.</dd>
+          </dl>
+        </section>
+        <section class="panel intro-card">
+          <h3>Terms in the walkthrough</h3>
+          <div class="table-wrap"><table class="cmp-table intro-table" aria-label="Terms in order of use"><tbody>
+            <tr><th scope="row">Hotplug</th><td>Adding or removing storage while the target pod is already running.</td></tr>
+            <tr><th scope="row"><code>spec.volumes</code></th><td>The list that contains the guest’s existing <code>system-disk</code> in this example.</td></tr>
+            <tr><th scope="row"><code>spec.utilityVolumes</code></th><td>The controller’s list of temporary PVC mounts on the VMI.</td></tr>
+            <tr><th scope="row"><code>MemoryDump</code></th><td>An optional type describing why the controller wants this volume. <code>Backup</code> is another example.</td></tr>
+            <tr><th scope="row"><code>status.volumeStatus</code></th><td>The shared place to look for attachment and detachment progress.</td></tr>
+            <tr><th scope="row"><code>Target</code></th><td>The guest device target. It stays empty for a utility volume, even while the pod is writing.</td></tr>
+            <tr><th scope="row"><code>Pending</code></th><td>The migration is waiting. Other migrations can still use the available concurrency slots.</td></tr>
+            <tr><th scope="row"><code>Scheduling</code></th><td>The phase a migration must reach before the configured timeout expires.</td></tr>
+          </tbody></table></div>
+        </section>
+      </div>
+      <section class="panel intro-card guide">
+        <h3>How to read the walkthrough</h3>
+        <p>Use <b>Next</b>, the arrow keys or a numbered step. Dashed arrows show requests and updates. The solid line shows a mount, and moving red dots follow the output. Each step links to the relevant lines in <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L65-L95" target="_blank" rel="noopener noreferrer">VEP 90</a>. All timing is schematic.</p>
+        <ul class="intro-watch">
+          <li><b>Lifecycle</b> follows the claim from the operator’s request through cleanup. Compare the list on the left with the directory on the right.</li>
+          <li><b>Migration</b> returns to that same mount. Switch between timely cleanup and a timeout to see which object changes.</li>
+          <li><b>Side by side</b> lines up the operation and both migration outcomes, then shows how a controller requests the volume.</li>
+        </ul>
+      </section>
+      <div class="back-row">
+        <button class="nav-btn primary" data-go="lifecycle" type="button">Start the walkthrough →</button>
+        <button class="nav-btn" data-go="compare" type="button">Jump to Side by side</button>
+      </div>
+    </section>
+
+    <section id="view-walk" class="walk" aria-label="Step by step">
+      <div class="stage">
+        <div class="scenario" id="scenario" hidden>
+          <strong>Migration outcome</strong>
+          <div class="selector" role="group" aria-label="Choose the migration outcome">
+            <button type="button" data-outcome="clear" aria-pressed="true">Released in time</button>
+            <button type="button" data-outcome="timeout" aria-pressed="false">Timeout</button>
+          </div>
+        </div>
+        <svg id="scene" class="scene" viewBox="0 0 960 560" role="img" aria-label="Utility volume on the running VMI">
+          <rect width="100%" height="100%" fill="url(#grid)"/>
+          <g id="wide-scene">
+            <g class="actor" data-active="action=request|migrate">
+              <rect class="card" x="28" y="20" width="120" height="70" rx="6"/>
+              <g class="symbol" transform="translate(40 35)"><circle cx="8" cy="5" r="4"/><path d="M1 18v-2a7 5 0 0 1 14 0v2"/></g>
+              <text class="title-sm" x="64" y="49">Operator</text>
+              <text class="line" x="40" y="73" id="t-op"/>
+            </g>
+            <g class="actor" data-active="action=request|add|remove|clear|write|stall">
+              <rect class="card" x="202" y="20" width="174" height="70" rx="6"/>
+              <text class="title-sm" x="215" y="48">Workflow controller</text>
+              <text class="line" id="t-owner" x="215" y="73"/>
+            </g>
+            <g data-on="action=request">
+              <g class="ctrl-path active"><path d="M149 55H199"/></g>
+              <text class="ctrl-label" x="175" y="45" text-anchor="middle">asks</text>
+            </g>
+            <g data-on="action=add|remove|clear">
+              <g class="ctrl-path active"><path d="M288 91V125"/></g>
+              <text class="ctrl-label" x="277" y="112" text-anchor="end" id="t-edit"/>
+            </g>
+            <g class="actor" data-active="action=add|remove|clear|watch|wait|stall|baseline">
+              <rect class="card" x="28" y="128" width="348" height="148" rx="6"/>
+              <text class="kicker" x="44" y="150">VIRTUALMACHINEINSTANCE</text>
+              <text class="vm-title" x="358" y="151" text-anchor="end">my-vmi</text>
+              <path class="hair" d="M44 164H360"/>
+              <text class="mono-line" x="44" y="184">spec.volumes</text>
+              <text class="v" x="360" y="184" text-anchor="end">system-disk</text>
+              <g class="utility-spec" data-active="spec=one">
+                <rect class="card" x="40" y="197" width="324" height="66" rx="5"/>
+                <text class="mono-line" x="51" y="220">spec.utilityVolumes</text>
+                <text class="v" id="t-count" x="351" y="220" text-anchor="end"/>
+                <text class="mono-line" x="51" id="t-spec" y="247"/>
+                <circle cx="345" cy="243" r="5" class="entry-dot" data-on="spec=one"/>
+              </g>
+            </g>
+            <g data-on="action=watch|remove">
+              <g class="ctrl-path active"><path d="M118 277V312"/></g>
+              <text class="ctrl-label" x="132" y="299">watch update</text>
+            </g>
+            <g data-on="action=migrate|wait|schedule|stall|failed">
+              <g class="ctrl-path active"><path d="M118 315V279"/></g>
+              <text class="ctrl-label" id="t-check" x="132" y="299"/>
+            </g>
+            <g class="actor cp" data-active="action=watch|remove|migrate|schedule|failed">
+              <rect class="card" x="28" y="315" width="348" height="100" rx="6"/>
+              <text class="kicker" x="44" y="338" id="t-role"/>
+              <text class="title" x="44" y="364">virt-controller</text>
+              <text class="line" id="t-control" x="44" y="393"/>
+              <g class="wait-chip" data-on="action=wait|stall">
+                <rect class="wait-rect" x="272" y="346" width="86" height="28" rx="14"/>
+                <g class="symbol" transform="translate(284 351)"><circle cx="9" cy="9" r="8"/><path d="M9 4v6l4 2"/></g>
+                <text class="v" x="310" y="365">WAIT</text>
+              </g>
+            </g>
+            <g class="actor status" data-active="action=mount|detach|write" data-ghost="action=inuse">
+              <rect class="card" x="28" y="453" width="348" height="88" rx="6"/>
+              <text class="kicker" x="44" y="475" id="t-status-label"/>
+              <text class="title" x="44" y="502" id="t-status"/>
+              <text class="line" x="44" y="525" id="t-desc"/>
+              <g data-on="phase=Failed" class="bug-mark" transform="translate(345 493)">
+                <circle r="12"/><path d="M-4-4 4 4M-4 4 4-4"/>
+              </g>
+              <g class="check" transform="translate(345 493)" data-on="phase=Scheduling"><circle r="12"/><path d="M-5 0l3 4 7-8"/></g>
+            </g>
+            <g data-on="action=migrate">
+              <g class="ctrl-path active"><path d="M28 53H12V496H25"/></g>
+              <text class="ctrl-label halo" x="13" y="288" text-anchor="middle" transform="rotate(-90 13 288)">request migration</text>
+            </g>
+            <g data-on="action=migrate|schedule|failed">
+              <g class="ctrl-path active"><path d="M118 415V450"/></g>
+              <text class="ctrl-label" x="132" y="439">set migration phase</text>
+            </g>
+            <rect class="pod" x="410" y="20" width="530" height="395" rx="6"/>
+            <text class="pod-label" x="428" y="45">Source node</text>
+            <g class="actor" data-active="action=mount|detach|remove|clear">
+              <rect class="card" x="428" y="65" width="181" height="120" rx="6"/>
+              <text class="kicker" x="443" y="90">NODE AGENT</text>
+              <text class="title" x="443" y="117">virt-handler</text>
+              <path class="hair" d="M443 131H594"/>
+              <text class="line" x="443" y="158" id="t-agent"/>
+            </g>
+            <g class="actor helper" data-active="action=watch" data-ghost="stage=absent|requested|detached">
+              <rect class="card" x="428" y="298" width="181" height="99" rx="6"/>
+              <text class="kicker" x="443" y="321">HOTPLUG</text>
+              <text class="title" x="443" y="347">Attachment pod</text>
+              <text class="line" id="t-helper" x="443" y="377"/>
+            </g>
+            <g data-on="action=watch|detach">
+              <g class="ctrl-path active"><path d="M376 355H425"/></g>
+              <text class="ctrl-label halo" x="401" y="345" text-anchor="middle" id="t-help-call"/>
+            </g>
+            <rect class="card podbox" x="629" y="59" width="293" height="338" rx="7"/>
+            <text class="vm-title" x="645" y="86">virt-launcher</text>
+            <text class="vm-sub" x="904" y="86" text-anchor="end">pod</text>
+            <g class="guest-box">
+              <rect class="vm" x="645" y="104" width="261" height="123" rx="6"/>
+              <text class="vm-title" x="660" y="135">Guest OS</text>
+              <rect class="badge" x="795" y="116" width="99" height="25" rx="12.5"/>
+              <circle class="ic-run" cx="809" cy="128.5" r="4"/>
+              <text class="badge-text" x="821" y="133">RUNNING</text>
+              <text class="line" x="660" y="157">One disk throughout</text>
+              <rect class="disk" x="659" y="172" width="233" height="40" rx="5"/>
+              <g class="symbol" transform="translate(674 184)"><rect width="24" height="15" rx="3"/><path d="M4 6h9M18 10h1"/></g>
+              <text class="disk-label" x="711" y="197">system-disk</text>
+            </g>
+            <text class="kicker" x="645" y="254">POD FILESYSTEM</text>
+            <g class="actor directory" data-ghost="stage=absent|requested|attaching|detached" data-active="stage=mounted|writing|detaching">
+              <rect class="card" x="645" y="267" width="261" height="112" rx="6"/>
+              <g class="symbol folder" transform="translate(661 284)"><path d="M0 5V1h10l4 5h13v16H0Z M0 8h27"/></g>
+              <text class="title" x="701" y="301">Utility directory</text>
+              <text class="mono-line" id="t-mount" x="661" y="333"/>
+              <text class="line" x="661" y="359" id="t-mount-detail"/>
+            </g>
+            <g data-on="action=mount|remove|detach|clear">
+              <g class="ctrl-path active"><path d="M520 186V245H625V302H642"/></g>
+              <text class="ctrl-label" x="536" y="233" id="t-mount-verb"/>
+            </g>
+            <g class="storage-area">
+              <rect class="band" x="410" y="453" width="530" height="88" rx="6"/>
+              <text class="band-label" x="428" y="479">STORAGE</text>
+              <text class="line" x="428" y="501">PersistentVolumeClaim</text>
+              <text class="mono-line" x="428" y="523">data-pvc</text>
+              <rect class="card obj-card" x="629" y="465" width="293" height="64" rx="6"/>
+              <g class="symbol storage" transform="translate(648 483) scale(1.3)"><ellipse cx="12" cy="4" rx="11" ry="4"/><path d="M1 4v12c0 6 22 6 22 0V4M1 10c0 6 22 6 22 0"/></g>
+              <text class="title-sm" id="t-output" x="696" y="493"/>
+              <text class="line" id="t-storage" x="696" y="514"/>
+            </g>
+            <g data-on="stage=mounted|detaching">
+              <path class="plug-line" d="M776 380V464"/>
+              <text class="io-label accent" x="788" y="438" id="t-binding"/>
+            </g>
+            <g class="io-g data" data-on="stage=writing">
+              <path class="io-track" d="M776 380V462"/>
+              <path class="io-dots" d="M776 382V453"/>
+              <text class="w-label" x="792" y="438">dump output</text>
+            </g>
+          </g>
+          <g id="compact-scene">
+            <g class="actor" data-active="action=request|migrate">
+              <rect class="card" x="12" y="10" width="126" height="52" rx="6"/>
+              <text class="title-sm" x="24" y="31">Operator</text>
+              <text class="line" x="24" y="50" data-mirror="t-op"/>
+            </g>
+            <g class="actor" data-active="action=request|add|remove|clear|write|stall">
+              <rect class="card" x="186" y="10" width="182" height="52" rx="6"/>
+              <text class="title-sm" x="197" y="31">Workflow controller</text>
+              <text class="line" x="197" y="50" data-mirror="t-owner"/>
+            </g>
+            <g data-on="action=request"><g class="ctrl-path active"><path d="M138 37H183"/></g><text class="ctrl-label" x="162" y="29" text-anchor="middle">asks</text></g>
+            <g data-on="action=add|remove|clear"><g class="ctrl-path active"><path d="M282 63V89"/></g><text class="ctrl-label" x="270" y="81" text-anchor="end" data-mirror="t-edit"/></g>
+            <g class="actor" data-active="action=baseline|add|remove|watch|wait|clear|stall">
+              <rect class="card" x="12" y="92" width="356" height="68" rx="6"/>
+              <text class="title-sm" x="24" y="114">VMI · my-vmi</text>
+              <text class="mono-line" x="354" y="114" text-anchor="end">system-disk</text>
+              <text class="mono-line" x="24" y="142">spec.utilityVolumes</text>
+              <text class="v" x="354" y="142" text-anchor="end" data-mirror="m-spec"/>
+            </g>
+            <g data-on="action=watch|remove"><g class="ctrl-path active"><path d="M53 161V187"/></g><text class="ctrl-label" x="65" y="179">watch update</text></g>
+            <g data-on="action=migrate|wait|schedule|stall|failed"><g class="ctrl-path active"><path d="M53 190V163"/></g><text class="ctrl-label" x="65" y="179" data-mirror="t-check"/></g>
+            <g class="actor cp" data-active="action=watch|remove|migrate|schedule|failed">
+              <rect class="card" x="12" y="190" width="158" height="85" rx="6"/>
+              <text class="kicker" x="23" y="210">CONTROL PLANE</text>
+              <text class="title-sm" x="23" y="233">virt-controller</text>
+              <text class="line" x="23" y="257" data-mirror="t-control"/>
+            </g>
+            <g class="actor helper" data-active="action=watch" data-ghost="stage=absent|requested|detached">
+              <rect class="card" x="205" y="190" width="163" height="40" rx="5"/>
+              <text class="title-sm" x="216" y="207">Attachment pod</text>
+              <text class="line" x="216" y="222" data-mirror="t-helper"/>
+            </g>
+            <g data-on="action=watch|detach" class="ctrl-path active"><path d="M170 211H202"/></g>
+            <g class="actor" data-active="action=mount|detach|remove|clear">
+              <rect class="card" x="205" y="235" width="163" height="40" rx="5"/>
+              <text class="title-sm" x="216" y="252">virt-handler</text>
+              <text class="line" x="216" y="267" data-mirror="t-agent"/>
+            </g>
+            <rect class="pod" x="12" y="298" width="356" height="133" rx="6"/>
+            <text class="pod-label" x="24" y="318">virt-launcher pod</text>
+            <g class="guest-box">
+              <rect class="vm" x="23" y="329" width="151" height="88" rx="6"/>
+              <text class="vm-title" x="35" y="352">Guest OS</text>
+              <text class="line" x="35" y="374">One disk throughout</text>
+              <text class="disk-label" x="35" y="400">system-disk</text>
+            </g>
+            <g class="actor directory" data-ghost="stage=absent|requested|attaching|detached" data-active="stage=mounted|writing|detaching">
+              <rect class="card" x="186" y="329" width="171" height="88" rx="6"/>
+              <text class="title-sm" x="197" y="352">Utility directory</text>
+              <text class="mono-line" x="197" y="375" data-mirror="m-mount"/>
+              <text class="line" x="197" y="400" data-mirror="m-info"/>
+            </g>
+            <g data-on="action=mount|remove|detach|clear"><g class="ctrl-path active"><path d="M284 276V326"/></g><text class="ctrl-label" data-mirror="t-mount-verb" x="295" y="293"/></g>
+            <g class="actor status" data-active="action=mount|detach|write" data-ghost="action=inuse">
+              <rect class="card" x="12" y="464" width="173" height="78" rx="6"/>
+              <text class="kicker" x="23" y="484" data-mirror="m-status-label"/>
+              <text class="title-sm" x="23" y="507" data-mirror="m-status"/>
+              <text class="line" x="23" y="528" data-mirror="m-status-note"/>
+            </g>
+            <g data-on="action=migrate|schedule|failed" class="ctrl-path active"><path d="M12 236H5V502H10"/></g>
+            <rect class="card obj-card" x="196" y="464" width="172" height="78" rx="6"/>
+            <text class="kicker" x="208" y="484">STORAGE · PVC</text>
+            <text class="title-sm" x="208" y="507">data-pvc</text>
+            <text class="line" x="208" y="528" data-mirror="t-output"/>
+            <g data-on="stage=mounted|detaching"><path class="plug-line" d="M246 417V463"/><text class="io-label accent" x="256" y="452" data-mirror="t-binding"/></g>
+            <g class="io-g data" data-on="stage=writing"><path class="io-track" d="M246 417V461"/><path class="io-dots" d="M246 419V452"/><text class="w-label" x="256" y="452">dump output</text></g>
+          </g>
+        </svg>
+        <div class="scene-key" aria-label="Diagram key">
+          <span><i aria-hidden="true" class="key-line"></i>Control</span>
+          <span><i aria-hidden="true" class="key-line mount"></i>Mount</span>
+          <span><i aria-hidden="true" class="key-line bytes"></i>Output</span>
+        </div>
+      </div>
+
+      <aside class="narr" aria-live="polite">
+      <div class="narr-in" tabindex="0" aria-label="Step explanation and VEP links">
+        <p class="meta"><span class="flow-chip" id="flow-chip"></span><span id="step-of"></span><span class="tag-chip" id="tag-chip" hidden></span><span class="tag-chip dur-chip" id="dur-chip" hidden></span></p>
+        <h2 id="ph-title"></h2>
+        <p class="body" id="ph-body"></p>
+        <p class="note" id="ph-note" hidden><b>Note</b><span id="ph-note-text"></span></p>
+        <p class="code-refs" id="ph-code" hidden></p>
+        <dl class="facts" id="facts"></dl>
+      </div>
+      </aside>
+
+      <nav class="rail" aria-label="Steps">
+        <button class="nav-btn" id="prev" type="button">← Back</button>
+        <ol id="steps"></ol>
+        <button class="nav-btn primary" id="next" type="button">Next →</button>
+      </nav>
+
+      <div class="tl" id="tl" role="group" aria-label="Timeline. Select a segment to jump to a step.">
+        <p class="tl-note" id="tl-note">Widths show relative time only. Select a segment to jump to a step. Use ← → or Page Up / Page Down to step, <kbd>D</kbd> for dark mode and <kbd>F</kbd> for full screen.</p>
+      </div>
+    </section>
+
+    <section id="view-compare" class="compare" aria-label="Side by side" hidden>
+      <div class="cmp-head">
+        <h2>What changes if cleanup is late?</h2>
+        <p>Line up the mount on the source pod with two possible migrations. Both requests arrive while the directory is in use. Select a segment to open that moment in the walkthrough.</p>
+      </div>
+      <div class="panel cmp-chart-wrap">
+        <div class="cmp-chart" aria-label="Schematic timeline comparing timely cleanup and timeout">
+          <div class="cmp-row">
+            <div class="cmp-name">Lifecycle</div>
+            <div class="cmp-lanes">
+              <div class="cmp-callouts"><span class="callout" style="left:32%">Request migration</span><span class="callout" style="left:80%">Timeout</span></div>
+              <div class="cmp-track">
+                <button class="cs base" style="left:0;width:14%" data-go="lifecycle/2">Request</button>
+                <button class="cs accent hatch" style="left:14%;width:14%" data-go="lifecycle/4">Attach</button>
+                <button class="cs data" style="left:28%;width:30%" data-go="lifecycle/6">Write to data-pvc</button>
+                <button class="cs accent hatch" style="left:58%;width:13%" data-go="lifecycle/7">Detach</button>
+                <button class="cs base" style="left:71%;width:29%" data-go="lifecycle/8">Directory gone</button>
+              </div>
+              <div class="cmp-track thin"><span class="cs ok" style="left:0;width:100%">Guest disk stays system-disk throughout</span></div>
+            </div>
+          </div>
+          <div class="cmp-row">
+            <div class="cmp-name">In time</div>
+            <div class="cmp-lanes">
+              <div class="cmp-track thin"><span class="cs accent outline" style="left:14%;width:44%">1 utility entry</span><span class="cs base" style="left:58%;width:42%">0 entries</span></div>
+              <div class="cmp-track">
+                <button class="cs held" style="left:32%;width:39%" data-go="migration/3/clear">Pending</button>
+                <button class="cs ok" style="left:71%;width:29%" data-go="migration/5/clear">Scheduling</button>
+              </div>
+            </div>
+          </div>
+          <div class="cmp-row">
+            <div class="cmp-name">Timeout</div>
+            <div class="cmp-lanes">
+              <div class="cmp-track thin"><span class="cs accent outline" style="left:14%;width:86%">1 utility entry remains on the VMI</span></div>
+              <div class="cmp-track">
+                <button class="cs held" style="left:32%;width:48%" data-go="migration/4/timeout">Pending</button>
+                <button class="cs bug" style="left:80%;width:20%" data-go="migration/5/timeout">Failed</button>
+              </div>
+            </div>
+          </div>
+          <div class="cmp-axis"><span></span><div class="axis"><span style="left:0">Schematic timing</span><span style="right:0">Time →</span></div></div>
+        </div>
+        <ul class="legend">
+          <li><span class="sw accent outline"></span>Entry in the VMI spec</li>
+          <li><span class="sw accent hatch"></span>Mount changing</li>
+          <li><span class="sw data"></span>Pod writes output</li>
+          <li><span class="sw held"></span>Migration waits</li>
+          <li><span class="sw ok"></span>Guest running or request advancing</li>
+          <li><span class="sw bug"></span>Request failed</li>
+        </ul>
+      </div>
+      <div class="howto">
+        <div class="howto-text">
+          <h3>How the controller requests a mount</h3>
+          <p>The operator uses a higher-level API to request an operation. An <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L69-L85" target="_blank" rel="noopener noreferrer">authorized KubeVirt controller</a> adds a uniquely named entry to the running VMI. The name must also be distinct from every regular volume name. The PVC supplies storage and <code>type</code> provides optional context.</p>
+          <p>The <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L266-L290" target="_blank" rel="noopener noreferrer">rollout plan</a> sets <code>UtilityVolumes</code> off by default at alpha and on by default at beta. It calls for removing the gate at GA. The <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L220-L227" target="_blank" rel="noopener noreferrer">upgrade section</a> expects all components to support the feature before hotplug is available.</p>
+        </div>
+        <div class="panel code-card">
+          <div class="code-head"><span>vep.md · VMI excerpt</span><button class="copy-btn" data-copy="example" type="button">Copy excerpt</button></div>
+<pre id="example"><span class="c"># Design example for my-vmi</span>
+spec:
+<mark>  utilityVolumes:</mark>
+    - name: memoryDump-f35782b2bd8c578bea6caf2087efa7e8
+      persistentVolumeClaim:
+        claimName: data-pvc
+      type: MemoryDump</pre>
+          <p class="caution"><b>Check the field layout.</b> The <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L117-L130" target="_blank" rel="noopener noreferrer">Go sketch</a> inlines the PVC source. The <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L164-L183" target="_blank" rel="noopener noreferrer">YAML example</a> nests <code>claimName</code> under <code>persistentVolumeClaim</code>. This excerpt follows the YAML. Check your installed VMI schema before coding against it.</p>
+        </div>
+      </div>
+      <p class="takeaway">The workflow owns the mount. A timeout fails the migration and leaves cleanup to the workflow.</p>
+      <div class="panel table-wrap">
+        <table class="cmp-table cases">
+          <thead><tr><th scope="col">What to check</th><th scope="col" class="hl">Released in time</th><th scope="col">Timeout</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L100-L105" target="_blank" rel="noopener noreferrer">When migration starts</a></th><td>The VMI has one entry. The request waits in <code>Pending</code> without using a migration slot.</td><td>The starting state is identical. The timer runs from the migration request.</td></tr>
+            <tr><th scope="row"><a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L104-L109" target="_blank" rel="noopener noreferrer">What changes</a></th><td>The workflow finishes or aborts, releases its volume and leaves <code>spec.utilityVolumes</code> empty.</td><td>The entry is still present at the deadline in this example. Output can already have stopped.</td></tr>
+            <tr><th scope="row"><a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L109-L111" target="_blank" rel="noopener noreferrer">Which phase matters</a></th><td>The request reaches <code>Scheduling</code> in time. This says nothing yet about when the move finishes.</td><td>The request misses <code>Scheduling</code> and becomes <code>Failed</code>. No forced detach occurs.</td></tr>
+            <tr><th scope="row"><a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L257-L262" target="_blank" rel="noopener noreferrer">What moves</a></th><td>No utility attachment pod is created on the destination. A workflow can attach a volume again after the move.</td><td>This request never schedules the move. The source mount remains under the workflow’s control.</td></tr>
+            <tr><th scope="row"><a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L93-L95" target="_blank" rel="noopener noreferrer">What status tells you</a></th><td>Follow detachment in <code>status.volumeStatus</code>. An empty <code>Target</code> was expected even while attached.</td><td>Check the VMI list and the owning workflow. Resolve the issue, release the volume and retry migration.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="back-row">
+        <button class="nav-btn" data-go="lifecycle/5" type="button">See the mount</button>
+        <button class="nav-btn" data-go="migration/5/clear" type="button">See Scheduling</button>
+        <button class="nav-btn" data-go="migration/5/timeout" type="button">See the timeout</button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <p><a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L1-L18" target="_blank" rel="noopener noreferrer">VEP 90 · Utility Volumes</a> · <code>kubevirt/enhancements</code> at <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md" target="_blank" rel="noopener noreferrer"><code>4c5efb751</code></a> · main on 21 Dec 2026 · Checked 23 Dec 2026</p>
+    <p>Source for every step is <code>veps/sig-storage/90-utility-volumes/vep.md</code>. <a href="https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/veps/sig-storage/90-utility-volumes/vep.md?plain=1#L5-L18" target="_blank" rel="noopener noreferrer">Release targets</a> are alpha in v1.7 and beta in v1.10. GA is unspecified. This walkthrough describes the proposal. It does not verify availability in a running cluster.</p>
+  </footer>
+</div>
+<script>
+(() => {
+  const REPO = "https://github.com/kubevirt/enhancements/blob/4c5efb751dc558ac751210ec02c9d699af29b44a/";
+  const MODE = "learning", INTRO = "Background", COMPARE = "Side by side";
+  const TAGS = {};
+  const BASE = { action:"baseline", phase:"none", spec:"empty", stage:"absent", mode:"lifecycle" };
+  const lifecycleSteps = [
+  {
+    "short": "Guest disk",
+    "w": 1.35,
+    "title": "Start with one guest disk",
+    "body": "The running instance `my-vmi` lists `system-disk` in `spec.volumes`. Its guest uses that disk. A separate claim, `data-pvc`, is available for a diagnostic operation, but the pod has no mount for it yet.",
+    "note": "The example assumes the claim already exists. The proposal covers attaching and detaching it. A workflow decides how to provision its storage.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:145-160",
+      "veps/sig-storage/90-utility-volumes/vep.md:81-85",
+      "veps/sig-storage/90-utility-volumes/vep.md:43-47"
+    ],
+    "s": {
+      "action": "baseline",
+      "op": "Idle",
+      "owner": "Awaiting a request",
+      "control": "Watching the VMI",
+      "agent": "No utility mount",
+      "status": "No utility entry",
+      "hint": "The guest uses system-disk. The pod has no utility directory."
+    }
+  },
+  {
+    "short": "Request",
+    "w": 1.35,
+    "title": "Request a memory dump",
+    "body": "An operator requests a memory dump through a higher-level API. The KubeVirt controller responsible for that workflow needs a place to save the output. It chooses `data-pvc` for this example.",
+    "note": "Only an authorized KubeVirt controller can edit the utility list. The VEP rejects utility volumes in the VirtualMachine spec.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:49-59",
+      "veps/sig-storage/90-utility-volumes/vep.md:69-75",
+      "veps/sig-storage/90-utility-volumes/vep.md:164-183"
+    ],
+    "s": {
+      "action": "request",
+      "op": "Requests dump",
+      "owner": "Chooses data-pvc",
+      "control": "Watching the VMI",
+      "agent": "No utility mount",
+      "status": "No utility entry",
+      "hint": "The operator asks the workflow controller for a dump."
+    }
+  },
+  {
+    "short": "Add",
+    "w": 1.15,
+    "title": "Add the utility volume",
+    "body": "The workflow controller adds an entry to `spec.utilityVolumes` on `my-vmi`. It names the volume, refers to `data-pvc` and sets the optional `type` to `MemoryDump`. The guest disk list stays the same.",
+    "note": "The volume name must be unique across both lists. The type tells controllers the purpose of the mount. It cannot start a dump by itself.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:79-85",
+      "veps/sig-storage/90-utility-volumes/vep.md:119-143",
+      "veps/sig-storage/90-utility-volumes/vep.md:164-183"
+    ],
+    "s": {
+      "action": "add",
+      "spec": "one",
+      "stage": "requested",
+      "op": "Observes",
+      "owner": "Adds a VMI entry",
+      "control": "Watching for changes",
+      "agent": "No utility mount",
+      "status": "Mount requested",
+      "hint": "The controller adds a claim reference. The pod still needs a directory."
+    }
+  },
+  {
+    "short": "Hotplug",
+    "w": 2.65,
+    "time": [
+      "until hotplug is ready",
+      "held",
+      "hotplug"
+    ],
+    "title": "Prepare the attachment pod",
+    "body": "`virt-controller` sees the VMI change and starts hotplug for the claim. An attachment pod on the source node helps make the volume available to `virt-launcher`.",
+    "note": "Each attachment pod consumes resources. Short operations and prompt cleanup limit how many pods accumulate.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:87-91",
+      "veps/sig-storage/90-utility-volumes/vep.md:215-218",
+      "veps/sig-storage/90-utility-volumes/vep.md:244-246"
+    ],
+    "s": {
+      "action": "watch",
+      "spec": "one",
+      "stage": "attaching",
+      "op": "Observes",
+      "owner": "Waits for the mount",
+      "control": "Starts volume hotplug",
+      "agent": "Awaiting attachment",
+      "status": "Attachment in progress",
+      "hint": "virt-controller sees the change and starts the attachment pod."
+    }
+  },
+  {
+    "short": "Mount",
+    "w": 1.55,
+    "title": "Mount a directory inside virt-launcher",
+    "body": "On the node, `virt-handler` manages the mount. The pod gets a directory backed by `data-pvc`. The guest keeps its original disk because the controller adds no device to `domain.devices.disks`.",
+    "note": "The utility entry in `status.volumeStatus` has an empty `Target`. That is expected even when the directory is available.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:81-95",
+      "veps/sig-storage/90-utility-volumes/vep.md:253-255"
+    ],
+    "s": {
+      "action": "mount",
+      "spec": "one",
+      "stage": "mounted",
+      "op": "Observes",
+      "owner": "Observes attachment",
+      "control": "Tracks the attachment",
+      "agent": "Mounts the directory",
+      "status": "Attached · Target empty",
+      "hint": "virt-handler makes the directory available to the pod, outside the guest."
+    }
+  },
+  {
+    "short": "Write",
+    "w": 4,
+    "time": [
+      "as long as the dump runs",
+      "ext",
+      "collect output"
+    ],
+    "title": "Write the dump to data-pvc",
+    "body": "The diagnostic workflow writes through the directory in `virt-launcher`. The output reaches the storage behind `data-pvc`. The workflow controller tracks whether the dump succeeds.",
+    "note": "Attachment status cannot confirm that a dump finished. VEP 90 leaves the dump procedure to the workflow.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:22-32",
+      "veps/sig-storage/90-utility-volumes/vep.md:43-47",
+      "veps/sig-storage/90-utility-volumes/vep.md:93-95",
+      "veps/sig-storage/90-utility-volumes/vep.md:215-218"
+    ],
+    "s": {
+      "action": "write",
+      "spec": "one",
+      "stage": "writing",
+      "op": "Observes",
+      "owner": "Tracks the dump",
+      "control": "Tracks the attachment",
+      "agent": "Mount in place",
+      "status": "Attached · Target empty",
+      "hint": "The pod writes output to data-pvc. The guest gets no extra disk."
+    }
+  },
+  {
+    "short": "Remove",
+    "w": 1.4,
+    "title": "Remove the entry after use",
+    "body": "When the dump finishes, the workflow controller removes its entry from `spec.utilityVolumes`. The list is now empty. That change tells the hotplug machinery to release the directory.",
+    "note": "An empty list describes the desired state. Use `status.volumeStatus` to follow detachment while the node catches up.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:71-75",
+      "veps/sig-storage/90-utility-volumes/vep.md:89-95",
+      "veps/sig-storage/90-utility-volumes/vep.md:215-218"
+    ],
+    "s": {
+      "action": "remove",
+      "spec": "removed",
+      "stage": "detaching",
+      "op": "Observes",
+      "owner": "Removes its entry",
+      "control": "Sees the removal",
+      "agent": "Releasing the mount",
+      "status": "Detachment in progress",
+      "hint": "The controller removes its request. The node still has cleanup to do."
+    }
+  },
+  {
+    "short": "Detach",
+    "w": 1.85,
+    "title": "Release the pod mount",
+    "body": "The hotplug machinery finishes detaching the volume. The directory disappears from `virt-launcher` and the attachment pod is no longer needed. The guest still uses `system-disk`.",
+    "note": "This example keeps the output on `data-pvc`. The VEP specifies the lifetime of the attachment and leaves retention of the data to the workflow.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:87-95",
+      "veps/sig-storage/90-utility-volumes/vep.md:215-218",
+      "veps/sig-storage/90-utility-volumes/vep.md:253-255"
+    ],
+    "s": {
+      "action": "detach",
+      "spec": "removed",
+      "stage": "detached",
+      "op": "Sees the result",
+      "owner": "Cleanup complete",
+      "control": "Ends hotplug for the claim",
+      "agent": "Mount removed",
+      "status": "Directory detached",
+      "hint": "The directory is gone. In this example the claim keeps the output."
+    }
+  }
+];
+  const commonSteps = [
+  {
+    "short": "In use",
+    "w": 1.8,
+    "title": "Start while the volume is mounted",
+    "body": "Return to `my-vmi` while the workflow still holds `data-pvc`. Its directory belongs to this `virt-launcher` pod. The guest uses only `system-disk`.",
+    "note": "The utility mount serves the source pod. A workflow can request a fresh mount after migration.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:89-95",
+      "veps/sig-storage/90-utility-volumes/vep.md:98-111"
+    ],
+    "s": {
+      "action": "inuse",
+      "op": "Observes",
+      "owner": "Uses data-pvc",
+      "control": "Tracks the attachment",
+      "agent": "Mount in place",
+      "status": "Timer has not started",
+      "hint": "The source pod has a directory. The guest disk stays the same."
+    }
+  },
+  {
+    "short": "Request",
+    "w": 1.4,
+    "title": "Start the migration timer",
+    "body": "An operator requests live migration. The migration controller finds a utility volume on `my-vmi` and keeps the request in `Pending`. The timeout starts with this request, regardless of the mount’s age.",
+    "note": "The VM remains migratable. A pending request uses no concurrent migration slot, so other migrations can proceed.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:98-109",
+      "veps/sig-storage/90-utility-volumes/vep.md:248-249"
+    ],
+    "s": {
+      "action": "migrate",
+      "op": "Requests move",
+      "owner": "Still holds the claim",
+      "control": "Checks the utility list",
+      "agent": "Mount in place",
+      "phase": "Pending",
+      "status": "Timer starts at request",
+      "hint": "The migration enters Pending and its timeout begins."
+    }
+  },
+  {
+    "short": "Wait",
+    "w": 4.8,
+    "time": [
+      "until cleanup or timeout",
+      "held",
+      "wait for cleanup"
+    ],
+    "title": "Wait for every entry to clear",
+    "body": "The migration controller checks `spec.utilityVolumes`. Even one entry keeps the request `Pending`. Each owner must finish or abort its operation and release its volume.",
+    "note": "Priority can influence whether the workflow finishes or aborts. The VEP leaves the timeout duration unspecified.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:104-109",
+      "veps/sig-storage/90-utility-volumes/vep.md:257-262"
+    ],
+    "s": {
+      "action": "wait",
+      "op": "Waits",
+      "owner": "Decides when to release",
+      "control": "Waits for an empty list",
+      "agent": "Mount in place",
+      "phase": "Pending",
+      "status": "Waiting · no slot used",
+      "hint": "One entry remains. Migration is waiting and uses no concurrency slot."
+    }
+  }
+];
+  const endings = {clear:[
+  {
+    "short": "Clear",
+    "w": 1.8,
+    "title": "Release the last volume",
+    "body": "The workflow finishes and removes its only entry from `my-vmi`. The source pod releases the directory. With an empty `spec.utilityVolumes` list, the migration controller can advance the request.",
+    "note": "Here cleanup finishes before the next check. The VEP specifies a check on the VMI list. It gives no extra volume status condition.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:87-95",
+      "veps/sig-storage/90-utility-volumes/vep.md:104-109",
+      "veps/sig-storage/90-utility-volumes/vep.md:259-261"
+    ],
+    "s": {
+      "action": "clear",
+      "op": "Waits",
+      "owner": "Removes its entry",
+      "control": "Can recheck the VMI",
+      "agent": "Mount removed",
+      "spec": "removed",
+      "stage": "detached",
+      "phase": "Pending",
+      "status": "List empty · timer running",
+      "hint": "The workflow removes the last entry before the deadline."
+    }
+  },
+  {
+    "short": "Schedule",
+    "w": 1.9,
+    "title": "Advance to Scheduling in time",
+    "body": "The migration controller sees an empty list and advances to `Scheduling` in time. KubeVirt creates no utility attachment pod on the destination node.",
+    "note": "Only `Scheduling` has to happen before this deadline. The VM can finish moving later. A workflow can then request a new mount.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:107-113",
+      "veps/sig-storage/90-utility-volumes/vep.md:257-262"
+    ],
+    "s": {
+      "action": "schedule",
+      "op": "Observes",
+      "owner": "Cleanup complete",
+      "control": "Advances the migration",
+      "agent": "Mount removed",
+      "spec": "removed",
+      "stage": "detached",
+      "phase": "Scheduling",
+      "status": "Reached before timeout",
+      "hint": "The migration can schedule. The destination gets no utility attachment pod."
+    }
+  }
+],timeout:[
+  {
+    "short": "Held",
+    "w": 2.85,
+    "time": [
+      "up to the configured timeout",
+      "accent",
+      "time left"
+    ],
+    "title": "Leave the entry in place",
+    "body": "The dump has stopped writing. Its entry still names `data-pvc` in the VMI spec, so migration stays `Pending` as the deadline approaches.",
+    "note": "An idle directory and an empty `Target` tell you nothing about whether the owner removed the last entry.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:93-95",
+      "veps/sig-storage/90-utility-volumes/vep.md:104-109",
+      "veps/sig-storage/90-utility-volumes/vep.md:259-261"
+    ],
+    "s": {
+      "action": "stall",
+      "op": "Waits",
+      "owner": "Entry still present",
+      "control": "Still sees one entry",
+      "agent": "Mount in place",
+      "phase": "Pending",
+      "status": "Deadline approaching",
+      "hint": "Writes have stopped but the utility list still contains one entry."
+    }
+  },
+  {
+    "short": "Failed",
+    "w": 1.5,
+    "title": "Fail the migration at timeout",
+    "body": "The deadline passes before `Scheduling`. The migration controller marks the request `Failed`. In this example, the source pod keeps its mount.",
+    "note": "The timeout never forces a detach. Once the workflow resolves the problem and releases the volume, an operator can retry migration.",
+    "code": [
+      "veps/sig-storage/90-utility-volumes/vep.md:107-111",
+      "veps/sig-storage/90-utility-volumes/vep.md:257-262",
+      "veps/sig-storage/90-utility-volumes/vep.md:273-274"
+    ],
+    "s": {
+      "action": "failed",
+      "op": "Can retry later",
+      "owner": "Still owns the mount",
+      "control": "Fails this request",
+      "agent": "Mount in place",
+      "phase": "Failed",
+      "status": "Timed out · mount retained",
+      "hint": "The migration fails. The utility entry and the mount remain."
+    }
+  }
+]};
+  let outcome = "clear";
+  const migrationSteps = () => [...commonSteps, ...endings[outcome]].map(step => ({
+    ...step, s: {mode:"migration", stage:"mounted", spec:"one", ...step.s}
+  }));
+  const FLOWS = {
+    lifecycle: {label:"Lifecycle", tone:"accent", steps:lifecycleSteps},
+    migration: {label:"Migration", tone:"ice", steps:migrationSteps()}
+  };
+  const attached = st => ["mounted","writing","detaching"].includes(st.stage);
+  const STAGES = {
+    absent:     ["No mount", "none", "No mount", "No attachment", "Available", "No directory in the pod"],
+    requested:  ["Requested", "accent", "Requested", "Awaiting hotplug", "Referenced by VMI", "Awaiting a mount"],
+    attaching:  ["Attaching", "accent hatch", "Attaching", "Preparing the volume", "Attachment in progress", "Hotplug is preparing access"],
+    mounted:    ["Mounted", "accent", "Mounted", "In use", "Mounted in the pod", "Directory available"],
+    writing:    ["Writing", "data", "Writing", "In use", "Receiving output", "Write in progress"],
+    detaching:  ["Detaching", "accent hatch", "Detaching", "Releasing the volume", "Releasing the mount", "Output collected"],
+    detached:   ["Detached", "none", "Detached", "Removed", "Output retained", "No directory in the pod"]
+  };
+  const PHASES = {none:["No request","none"], Pending:["Pending","held"], Scheduling:["Scheduling","ok"], Failed:["Failed","bug"]};
+  const count = st => st.spec === "one" ? "1 entry" : "0 entries";
+  const TEXT = {
+    "t-op":st=>st.op, "t-owner":st=>st.owner, "t-control":st=>st.control, "t-agent":st=>st.agent,
+    "t-edit":st=>st.action==="add"?"add utility volume":"remove utility volume",
+    "t-check":st=>["wait","stall"].includes(st.action)?"wait for 0 entries":"check utility list",
+    "t-role":st=>st.mode==="migration" && st.phase!=="none"?"CONTROL PLANE · MIGRATION":"CONTROL PLANE · HOTPLUG",
+    "t-spec":st=>st.spec==="one"?"MemoryDump · data-pvc":st.spec==="removed"?"Controller removed the entry":"No utility volume requested",
+    "t-count":count,
+    "t-help-call":st=>st.action==="watch"?"start":"end",
+    "t-helper":st=>STAGES[st.stage][3],
+    "t-mount":st=>attached(st)?"data-pvc · "+STAGES[st.stage][0].toLowerCase():({absent:"No directory",requested:"Awaiting hotplug",attaching:"Awaiting the mount",detached:"Directory removed"}[st.stage]),
+    "t-mount-verb":st=>st.action==="mount"?"mount":st.action==="remove"?"release":"unmount",
+    "t-mount-detail":st=>st.stage==="writing"?"Workflow writes the dump":attached(st)?"No guest device for this mount":"Guest devices unchanged",
+    "t-binding":st=>st.stage==="detaching"?"releasing":"mounted",
+    "t-output":st=>STAGES[st.stage][4], "t-storage":st=>STAGES[st.stage][5],
+    "t-status-label":st=>st.mode==="migration"?"LIVE MIGRATION":st.stage==="requested"?"VMI · DESIRED STATE":"VMI · status.volumeStatus",
+    "t-status":st=>st.mode==="migration"?PHASES[st.phase][0]:st.status,
+    "t-desc":st=>st.mode==="migration"?st.status:st.stage==="requested"?"Waiting for hotplug":st.stage==="writing"?"The workflow tracks dump progress":st.stage==="mounted"?"The pod can use the directory":st.stage==="detached"?"Guest disk unchanged":"Attachment lifecycle only",
+    "m-spec":st=>st.spec==="one"?"1 · data-pvc":"0 entries",
+    "m-mount":st=>STAGES[st.stage][0],
+    "m-info":st=>attached(st)?"data-pvc · pod only":"No guest device",
+    "m-status-label":st=>st.mode==="migration"?"LIVE MIGRATION":"VMI · VOLUME STATUS",
+    "m-status":st=>st.mode==="migration"?PHASES[st.phase][0]:st.stage==="writing"?"Mounted":STAGES[st.stage][0],
+    "m-status-note":st=>st.mode==="migration"?({inuse:"No timer",migrate:"Timer starts",wait:"No slot used",clear:"List empty",schedule:"Before timeout",stall:"One entry remains",failed:"Mount retained"}[st.action]):attached(st)?"Target empty":"Guest unchanged"
+  };
+  const LINES = {};
+  const FACTS = [
+    ["Utility list",st=>[count(st),st.spec==="one"?"accent":""]],
+    ["Pod directory",st=>[STAGES[st.stage][0],STAGES[st.stage][1].split(" ")[0]]],
+    ["Guest disk",()=>["system-disk","ok"]],
+    ["Migration",st=>PHASES[st.phase]]
+  ];
+  const LANES = [
+    ["Guest running", (st,s,i)=>["ok","Step "+(i+1)]],
+    ["Utility entries",st=>[st.spec==="one"?"accent":"none",st.spec==="one"?"1":"0"]],
+    ["Pod directory",st=>[STAGES[st.stage][1],STAGES[st.stage][2]]],
+    ["Migration",(st,s,i,prev)=>[PHASES[st.phase][1],st.phase==="none"?"":st.phase]]
+  ];
+  const VIEWS = ["intro","lifecycle","migration","compare"];
+  const STATIC = {intro:INTRO,compare:COMPARE};
+  document.querySelector(".page").dataset.mode = MODE;
+  const $ = (id) => document.getElementById(id);
+  if (!INTRO) { const el = $("view-intro"); if (el) el.remove(); }
+  const scene = $("scene"), stepsOl = $("steps"), prevBtn = $("prev"), nextBtn = $("next"), presentBtn = $("present");
+  let view = VIEWS[0], step = 0, builtFor = null;
+
+  const escapeHTML = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const richText = (s) => escapeHTML(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+  const viewLabel = (v) => STATIC[v] || FLOWS[v].label;
+  const stateOf = (s) => ({ ...BASE, ...s.s });
+  const textOf = (s, st) => Object.fromEntries(Object.entries({ ...TEXT, ...s.text }).map(([k, v]) => [k, typeof v === "function" ? v(st) : v]));
+  const holds = (cond, st) => {
+    const [, key, op, values] = cond.match(/^([\w-]+)(!?=)(.+)$/);
+    return values.split("|").includes(String(st[key])) === (op === "=");
+  };
+  const matches = (expr, st) => expr.split(",").some((all) => all.trim().split(/\s+/).every((c) => holds(c, st)));
+  const codeLink = (ref) => {
+    if (ref.includes("://")) return `<a href="${escapeHTML(ref)}" target="_blank" rel="noopener">${escapeHTML(ref.split("/").pop())}</a>`;
+    const [path, lines] = ref.split(":");
+    const href = REPO + path + (lines ? "?plain=1#L" + lines.replace("-", "-L") : "");
+    return `<a href="${escapeHTML(href)}" target="_blank" rel="noopener">${escapeHTML(path.split("/").pop() + (lines ? ":" + lines : ""))}</a>`;
+  };
+
+  const tabs = VIEWS.map((v) => {
+    const b = document.createElement("button");
+    b.className = "tab";
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.dataset.view = v;
+    b.setAttribute("aria-controls","view-"+(v in STATIC?v:"walk"));
+    b.innerHTML = escapeHTML(viewLabel(v)) + (FLOWS[v] && FLOWS[v].sub ? ` <small>${escapeHTML(FLOWS[v].sub)}</small>` : "");
+    b.addEventListener("click", () => go(v));
+    $("tabs").append(b);
+    return b;
+  });
+
+  const facts = FACTS.map(([name]) => {
+    const row = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = name;
+    row.append(dt, dd);
+    $("facts").append(row);
+    return dd;
+  });
+
+  const lanes = LANES.map(([name]) => {
+    const row = document.createElement("div"), label = document.createElement("span"), track = document.createElement("div");
+    row.className = "tl-row";
+    label.className = "tl-label";
+    label.textContent = name;
+    track.className = "tl-track";
+    row.append(label, track);
+    $("tl").insertBefore(row, $("tl-note"));
+    return track;
+  });
+
+  // The "Takes" line: one segment per step, above the lanes; filled per flow in build().
+  const takes = (() => {
+    const row = document.createElement("div"), label = document.createElement("span"), track = document.createElement("div");
+    row.className = "tl-row takes";
+    label.className = "tl-label";
+    label.textContent = "Takes";
+    track.className = "tl-track takes-track";
+    row.append(label, track);
+    $("tl").prepend(row);
+    return track;
+  })();
+
+  function setLines(name, lines) {
+    scene.querySelectorAll(`[data-line="${name}"]`).forEach((el, i) => {
+      const raw = lines[i] || "", trimmed = raw.trimStart();
+      if (!el.dataset.x) el.dataset.x = el.getAttribute("x");
+      el.textContent = trimmed;
+      el.setAttribute("x", Number(el.dataset.x) + (raw.length - trimmed.length) * Number(el.dataset.cw || 7.2));
+    });
+  }
+
+  function build(v) {
+    stepsOl.replaceChildren();
+    lanes.forEach((track) => track.replaceChildren());
+    takes.replaceChildren();
+    let prev = null;
+    FLOWS[v].steps.forEach((s, i) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button";
+      b.className = "step-btn";
+      b.title = s.title;
+      b.setAttribute("aria-label", `Step ${i + 1}: ${s.title}`);
+      if (s.tag) b.dataset.tag = s.tag;
+      b.innerHTML = `<span class="n">${i + 1}</span><span class="lbl">${escapeHTML(s.short)}</span>`;
+      b.addEventListener("click", () => { step = i; render(); });
+      li.append(b);
+      stepsOl.append(li);
+
+      const st = stateOf(s);
+      LANES.forEach(([, seg], k) => {
+        const [cls, label] = seg(st, s, i, prev);
+        const el = document.createElement("button");
+        el.type="button";
+        el.tabIndex = -1;
+        el.className = "tl-seg " + cls;
+        el.style.flex = `${s.w || 1} 1 0`;
+        const inner=document.createElement("span");
+        inner.className="segment-label";
+        el.append(inner);
+        el.dataset.label=String(label??"");
+        el.dataset.brief=k===0?String(i+1):k===1?String(label):k===2?({absent:"–",requested:"Ask",attaching:"Prep",mounted:"On",writing:"Write",detaching:"End",detached:"Off"})[st.stage]:({none:"",Pending:"Wait",Scheduling:"Sched.",Failed:"Fail"})[st.phase];
+        el.title=(i+1)+". "+s.title+" · "+LANES[k][0]+" · "+label;
+        el.setAttribute("aria-label",el.title);
+        el.addEventListener("click",()=>{ step=i; render(); });
+        lanes[k].append(el);
+      });
+      const seg = document.createElement("div");
+      seg.className = "takes-seg" + (s.time ? " has" : "");
+      seg.style.flex = `${s.w || 1} 1 0`;
+      if (s.time) {
+        const l = document.createElement("span");
+        l.className = "takes-lbl";
+        l.dataset.short = s.time[2] || s.time[0];
+        l.dataset.long = s.time[0];
+        l.title = s.time[0];
+        l.dataset.normal=l.dataset.short;
+        l.dataset.tight=({watch:"setup",write:"write",wait:"wait",stall:"limit"})[s.s.action]||l.dataset.short;
+        l.setAttribute("aria-label",s.time[0]);
+        l.tabIndex = 0;
+        seg.append(l);
+      }
+      const line = document.createElement("i");
+      line.className = "takes-line";
+      seg.append(line);
+      takes.append(seg);
+      prev = st;
+    });
+    builtFor = v;
+  }
+
+  // A pill's box follows its text, whatever font the viewer has. The rect must come right before its text.
+  function fitPills() {
+    scene.querySelectorAll(".switch-pill + .switch-text").forEach((text) => {
+      const rect = text.previousElementSibling, pad = 2 * Number(getComputedStyle(text).fontSize.replace("px", ""));
+      let w = 0;
+      try { w = text.getBBox().width; } catch (e) { return; }
+      if (!w) return;
+      rect.setAttribute("width", Math.ceil(w + pad));
+      rect.setAttribute("x", Math.round(Number(text.getAttribute("x")) - (w + pad) / 2));
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPills);
+
+  function render() {
+    tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === view)));
+    const isStatic = view in STATIC;
+    $("view-walk").hidden = isStatic;
+    Object.keys(STATIC).forEach((v) => { $("view-" + v).hidden = view !== v; });
+    const urlHash = "#" + view + (isStatic ? "" : "/" + (step + 1) + (view==="migration" && outcome==="timeout"?"/timeout":""));
+    if (location.hash !== urlHash) {
+      try { history.replaceState(null, "", urlHash); } catch (e) { /* Some viewers forbid history updates. */ }
+    }
+    if (isStatic) return;
+
+    if (builtFor !== view) build(view);
+    const flow = FLOWS[view], s = flow.steps[step], st = stateOf(s), t = textOf(s, st);
+
+    Object.entries(st).forEach(([k, v]) => scene.setAttribute("data-" + k, v));
+    scene.setAttribute("data-flow", view);
+    scene.querySelectorAll("[data-on], [data-active], [data-dim], [data-ghost]").forEach((el) => {
+      ["on", "active", "dim", "ghost"].forEach((flag) => { if (el.dataset[flag]) el.classList.toggle(flag, matches(el.dataset[flag], st)); });
+    });
+    Object.entries({ ...LINES, ...s.lines }).forEach(([name, lines]) => setLines(name, lines));
+    Object.entries(t).forEach(([id, value]) => { const el = $(id); if (el) el.textContent = value; });
+    fitPills();
+
+    const chip = $("flow-chip");
+    chip.textContent = flow.label;
+    chip.dataset.tone = flow.tone || "";
+    $("step-of").textContent = `Step ${step + 1} of ${flow.steps.length}`;
+    const tag = $("tag-chip");
+    tag.hidden = !s.tag;
+    tag.dataset.tone = s.tag || "";
+    tag.textContent = TAGS[s.tag] || "";
+    const dur = $("dur-chip");
+    dur.hidden = !s.time;
+    dur.dataset.tone = s.time ? s.time[1] : "";
+    dur.textContent = s.time ? s.time[0] : "";
+    $("ph-title").textContent = s.title;
+    $("ph-body").innerHTML = richText(s.body);
+    $("ph-note").hidden = !s.note;
+    $("ph-note-text").innerHTML = s.note ? richText(s.note) : "";
+    $("ph-code").hidden = !s.code;
+    $("ph-code").innerHTML = (s.code || []).map(codeLink).join("");
+    
+    FACTS.forEach(([, get], i) => {
+      const [value, tone] = get(st, t, s);
+      facts[i].textContent = value;
+      facts[i].dataset.tone = tone || "";
+    });
+
+    [...stepsOl.children].forEach((li, i) => {
+      const b = li.firstElementChild;
+      if (i === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+      b.classList.toggle("done", i < step);
+    });
+    lanes.forEach((track) => [...track.children].forEach((el, i) => el.classList.toggle("active", i === step)));
+    [...takes.children].forEach((el, i) => el.classList.toggle("active", i === step));
+
+    const at = VIEWS.indexOf(view), last = step === flow.steps.length - 1;
+    nextBtn.textContent = last && VIEWS[at + 1] ? viewLabel(VIEWS[at + 1]) + " →" : "Next →";
+    nextBtn.disabled = last && !VIEWS[at + 1];
+    prevBtn.textContent = step === 0 && at > 0 ? "← " + viewLabel(VIEWS[at - 1]) : "← Back";
+    prevBtn.disabled = step === 0 && at === 0;
+    syncStage(s, st, t);
+  }
+
+  function go(v, i = 0) {
+    const changed = view!==v;
+    view = v;
+    step = FLOWS[v] && i < 0 ? FLOWS[v].steps.length - 1 : FLOWS[v]? Math.min(FLOWS[v].steps.length-1, Math.max(0, i)) : 0;
+    render();
+    if (changed) window.scrollTo(0,0);
+  }
+
+  function next() {
+    if (view in STATIC) { const v = VIEWS[VIEWS.indexOf(view) + 1]; if (v) go(v); return; }
+    if (step < FLOWS[view].steps.length - 1) { step++; render(); return; }
+    const v = VIEWS[VIEWS.indexOf(view) + 1];
+    if (v) go(v);
+  }
+
+  function prev() {
+    if (!(view in STATIC) && step > 0) { step--; render(); return; }
+    const v = VIEWS[VIEWS.indexOf(view) - 1];
+    if (v) go(v, -1);
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenEnabled) return;
+    const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  }
+
+  nextBtn.addEventListener("click", next);
+  prevBtn.addEventListener("click", prev);
+  document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    const [v, at, end] = b.dataset.go.split("/");
+    if (v==="migration" && end) chooseOutcome(end);
+    go(v, at === "last" ? -1 : (Number(at)||1)-1);
+  }));
+
+  // Open in light mode. D and the header switch change the palette.
+  const darkBtn = $("dark-btn");
+  let dark = false;
+  function setDark(on) {
+    dark = on;
+    document.documentElement.toggleAttribute("data-dark", on);
+    darkBtn.setAttribute("aria-checked", String(on));
+  }
+  setDark(dark);
+  darkBtn.addEventListener("click", () => setDark(!dark));
+
+  if (document.fullscreenEnabled) {
+    presentBtn.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", () => {
+      presentBtn.textContent = document.fullscreenElement ? "Exit full screen" : "Present";
+    });
+  } else {
+    presentBtn.hidden = true;
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const onButton = e.target instanceof HTMLButtonElement;
+    if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && !onButton)) { e.preventDefault(); next(); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); prev(); }
+    else if (e.key === "f" || e.key === "F") toggleFullscreen();
+    else if (e.key === "d" || e.key === "D") setDark(!dark);
+    else if (/^[1-9]$/.test(e.key) && VIEWS[e.key - 1]) go(VIEWS[e.key - 1]);
+  });
+
+  document.querySelectorAll("[data-copy]").forEach((btn) => btn.addEventListener("click", () => {
+    const pre = $(btn.dataset.copy);
+    const reset = () => setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+    const selectInstead = () => {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      btn.textContent = "Selected, press Ctrl+C";
+      reset();
+    };
+    try {
+      navigator.clipboard.writeText(pre.textContent).then(() => { btn.textContent = "Copied"; reset(); }, selectInstead);
+    } catch (e) {
+      selectInstead();
+    }
+  }));
+
+  // The two migration endings share the request, timer and wait.
+  function chooseOutcome(value) {
+    if (!Object.hasOwn(endings,value) || value === outcome) return;
+    outcome = value;
+    FLOWS.migration.steps = migrationSteps();
+    if (builtFor === "migration") builtFor = null;
+  }
+  document.querySelectorAll("[data-outcome]").forEach(btn=>btn.addEventListener("click",()=>{
+    chooseOutcome(btn.dataset.outcome);
+    render();
+  }));
+  const previewText = {
+    before: ["No directory yet", "The claim exists. Only `system-disk` is listed on the VMI."],
+    mounted: ["Mounted in the pod","The pod writes to `data-pvc` through a directory outside the guest."],
+    after: ["Mount removed","The directory is gone. This workflow keeps the output on `data-pvc`."]
+  };
+  document.querySelectorAll("[data-preview]").forEach(btn=>btn.addEventListener("click",()=>{
+    const state=btn.dataset.preview, [name,caption]=previewText[state];
+    document.querySelectorAll("[data-preview]").forEach(el=>el.setAttribute("aria-pressed",String(el===btn)));
+    $("preview").dataset.state=state;
+    $("preview").setAttribute("aria-label",caption.replaceAll("`",""));
+    $("mini-mount").textContent=name;
+    $("preview-text").innerHTML=richText(caption);
+  }));
+  function fitScene() {
+    if (view in STATIC) return;
+    const compact=scene.parentElement.clientWidth < 565;
+    scene.toggleAttribute("data-compact",compact);
+    scene.setAttribute("viewBox",compact?"0 0 380 552":"0 0 960 560");
+    // Use labels when they fit and keep the full label in the accessible name.
+    document.querySelectorAll(".tl-seg").forEach(el=>{
+      const inner=el.firstElementChild;
+      inner.textContent=innerWidth<581 && el.dataset.label.startsWith("Step ")?el.dataset.brief:el.dataset.label;
+      if (inner.scrollWidth+6>el.clientWidth || inner.getBoundingClientRect().width+6>el.clientWidth) {
+        inner.textContent=el.dataset.brief;
+        if (inner.scrollWidth+2>el.clientWidth) inner.textContent=el.dataset.brief==="Sched."?"Go":el.dataset.brief==="Wait"?"…":el.dataset.brief==="Fail"?"×":el.dataset.brief==="Ask"?"+":el.dataset.brief==="End"?"−":el.dataset.brief;
+      }
+    });
+    document.querySelectorAll(".takes-lbl").forEach(el=>{
+      el.dataset.short = el.parentElement.clientWidth < 82 ? (el.parentElement.clientWidth < 39 ? "…" : el.dataset.tight) : el.dataset.normal;
+    });
+  }
+  function syncStage(s,st,t) {
+    scene.setAttribute("aria-label", st.hint);
+    scene.querySelectorAll("[data-mirror]").forEach(el=>{el.textContent=t[el.dataset.mirror]||"";});
+    $("scenario").hidden = view !== "migration";
+    document.querySelectorAll("[data-outcome]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.outcome===outcome)));
+    facts[3].parentElement.hidden=view!=="migration";
+    lanes[3].parentElement.hidden=view!=="migration";
+    document.querySelector(".narr-in").scrollTop=0;
+    const b=stepsOl.querySelector("[aria-current]");
+    if (b && stepsOl.clientWidth < stepsOl.scrollWidth) stepsOl.scrollLeft=b.offsetLeft-stepsOl.offsetLeft-stepsOl.clientWidth/2+b.offsetWidth/2;
+    lanes.forEach(track=>[...track.children].forEach((el,i)=>{if(i===step)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current");}));
+    fitScene();
+  }
+  window.addEventListener("resize",fitScene);
+  if(document.fonts)document.fonts.ready.then(fitScene);
+  function readLocation() {
+    const [v,n,end] = location.hash.slice(1).split("/");
+    if (!VIEWS.includes(v)) return go("intro");
+    if (v==="migration") chooseOutcome(end==="timeout"?"timeout":"clear");
+    go(v, /^\d+$/.test(n) ? Math.max(0, Number(n)-1) : 0);
+  }
+  window.addEventListener("hashchange",readLocation);
+  readLocation();
+})();
+</script>
+</body>
+</html>
